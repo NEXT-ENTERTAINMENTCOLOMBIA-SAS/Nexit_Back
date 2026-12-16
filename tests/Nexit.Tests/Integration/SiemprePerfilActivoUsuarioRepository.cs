@@ -27,9 +27,11 @@ public class SiemprePerfilActivoUsuarioRepository(IUsuarioRepository inner) : IU
         Task.FromResult<bool?>(true);
 
     // Identidades sintéticas sin fila real: null = "sin perfil", y la transformación de rol deja el
-    // rol del token (el que fija la prueba con X-Test-Role) tal cual.
+    // rol del token (el que fija la prueba con X-Test-Role) tal cual. NO se consulta la base: en el CI
+    // estas pruebas no tienen Postgres (localmente pasaban porque appsettings.Development.json apunta a
+    // una base local) y cada petición respondía 500.
     public Task<string?> GetRolAsync(Guid id, CancellationToken cancellationToken = default) =>
-        inner.GetRolAsync(id, cancellationToken);
+        Task.FromResult<string?>(null);
 
     public Task<bool> ExistsByEmailAsync(string email, Guid? excludedId = null, CancellationToken cancellationToken = default) =>
         inner.ExistsByEmailAsync(email, excludedId, cancellationToken);
