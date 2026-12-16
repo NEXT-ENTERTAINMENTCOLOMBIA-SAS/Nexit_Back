@@ -22,11 +22,18 @@ RUN dotnet publish src/Nexit.API/Nexit.API.csproj -c Release -o /app --no-restor
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 COPY --from=build /app .
+# Serilog escribe en logs/: la carpeta debe ser del usuario sin privilegios que corre la app.
+RUN mkdir -p /app/logs && chown $APP_UID /app/logs
 
 # La mayoría de plataformas (Railway, Render, Fly.io, DO) inyectan la
 # variable de entorno PORT y esperan que la app escuche ahí -- si no,
 # el healthcheck de la plataforma falla y el despliegue no arranca.
-ENV ASPNETCORE_URLS=http://+:8080
+# Antes el puerto quedaba fijo en 8080 aunque la plataforma mandara otro
+# PORT; ahora se usa PORT si viene, y 8080 si no (auditoría 2026-12-16).
+ENV ASPNETCORE_URLS=
 EXPOSE 8080
 
-ENTRYPOINT ["dotnet", "Nexit.API.dll"]
+# No correr como root: la imagen de ASP.NET 8 trae el usuario "app" para eso.
+USER $APP_UID
+
+ENTRYPOINT ["sh", "-c", "export ASPNETCORE_URLS=http://+:${PORT:-8080} && exec dotnet Nexit.API.dll"]

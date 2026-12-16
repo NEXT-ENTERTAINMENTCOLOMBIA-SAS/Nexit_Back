@@ -53,13 +53,20 @@ public class ActualizarUsuarioUseCase(IUsuarioRepository repository, IEmailServi
     public async Task<UsuarioResponseDto> ExecuteAsync(Guid id, UpdateUsuarioDto input, Guid callerId, CancellationToken cancellationToken = default)
     {
         var usuario = await repository.GetByIdAsync(id, cancellationToken) ?? throw new EntityNotFoundException("Usuario", id);
+        // La cuenta del super administrador solo la edita ella misma: sin esto, una admin podía
+        // desactivarla o bajarle el rol desde el formulario de usuarios (auditoría 2026-12-15).
+        if (usuario.Rol == Roles.SuperAdmin && id != callerId)
+            throw new ForbiddenOperationException("Solo el super administrador puede editar su propia cuenta.");
         if (id == callerId)
         {
-            // Protección contra que el super administrador se bloquee a sí mismo por accidente
-            // (desactivarse o quitarse el rol super_admin, dejando el sistema sin nadie que pueda
-            // administrar usuarios).
+            // Nadie cambia su propio rol ni se desactiva a sí mismo. Antes la regla asumía que quien
+            // se editaba era el super administrador ("tu rol tiene que seguir siendo super_admin"),
+            // así que una admin editando su propio perfil con Rol = super_admin se ascendía sola.
             if (!input.Activo) throw new ForbiddenOperationException("No puedes desactivar tu propia cuenta.");
-            if (input.Rol != Roles.SuperAdmin) throw new ForbiddenOperationException("No puedes quitarte a ti mismo el rol de super administrador.");
+            if (input.Rol != usuario.Rol)
+                throw new ForbiddenOperationException(usuario.Rol == Roles.SuperAdmin
+                    ? "No puedes quitarte a ti mismo el rol de super administrador."
+                    : "No puedes cambiar tu propio rol.");
         }
         // Nadie más puede quedar como super administrador (2026-09-08, ver Roles.Asignables): hay un
         // solo dueño del sistema, y ascender a alguien a ese rol desde un formulario sería la forma

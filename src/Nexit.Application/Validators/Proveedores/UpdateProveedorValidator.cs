@@ -9,7 +9,16 @@ public class UpdateProveedorValidator : AbstractValidator<UpdateProveedorDto>
     public UpdateProveedorValidator(IProveedorRepository repository)
     {
         RuleFor(x => x.Id).NotEmpty();
-        RuleFor(x => x.Nombre).NotEmpty().MaximumLength(255);
+        RuleFor(x => x.Nombre).NotEmpty().MaximumLength(255)
+            .MustAsync(async (dto, nombre, ct) => string.IsNullOrWhiteSpace(nombre) || !await repository.NombreOcupadoAsync(nombre, dto.Id, ct))
+            .WithMessage("Ya existe otro proveedor con ese nombre.");
+        RuleFor(x => x.Web).SitioWebSeguro();
+        RuleFor(x => x.Direccion).TextoLargo("Dirección");
+        RuleFor(x => x.Presupuesto).TextoLargo("Presupuesto");
+        RuleFor(x => x.Cobertura).TextoLargo("Cobertura");
+        RuleFor(x => x.Notas).TextoLargo("Notas");
+        RuleFor(x => x.Emails).SinRepetidos(m => m.Email, "Hay un correo repetido en la lista.");
+        RuleFor(x => x.Telefonos).SinRepetidos(t => t.Telefono, "Hay un teléfono repetido en la lista.");
         this.AddDineroRules(x => x.CostoReferenciaValor, x => x.Moneda);
         RuleFor(x => x.PaisId).NotEmpty();
         RuleFor(x => x.CategoriaId).NotEmpty();

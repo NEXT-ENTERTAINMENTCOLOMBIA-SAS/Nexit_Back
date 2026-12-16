@@ -30,9 +30,9 @@ public class DineroTests
     }
 
     [Fact]
-    public void Validador_rechaza_monto_negativo_y_moneda_invalida()
+    public async Task Validador_rechaza_monto_negativo_y_moneda_invalida()
     {
-        var r = new CreateClienteValidator(new Moq.Mock<Nexit.Core.Interfaces.IClienteRepository>().Object).Validate(new CreateClienteDto { Nombre = "X", ValorReferenciaMonto = -5, Moneda = "ZZZ" });
+        var r = await new CreateClienteValidator(new Moq.Mock<Nexit.Core.Interfaces.IClienteRepository>().Object).ValidateAsync(new CreateClienteDto { Nombre = "X", ValorReferenciaMonto = -5, Moneda = "ZZZ" });
         var props = r.Errors.Select(e => e.PropertyName).ToList();
         Assert.Contains("ValorReferenciaMonto", props);
         Assert.Contains("Moneda", props);

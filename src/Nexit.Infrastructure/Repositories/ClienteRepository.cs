@@ -15,6 +15,19 @@ public class ClienteRepository(NexitDbContext context) : Repository<Cliente>(con
         DbSet.Include(x => x.Telefonos).Include(x => x.Emails).FirstOrDefaultAsync(x => x.Emails.Any(m => m.Email.ToLower() == email.ToLower()), cancellationToken);
     public async Task<Guid?> FindIdPorNombreAsync(string nombre, CancellationToken cancellationToken = default) =>
         (await DbSet.AsNoTracking().FirstOrDefaultAsync(x => x.Nombre.ToLower() == nombre.Trim().ToLower(), cancellationToken))?.Id;
+    public async Task<bool> NombreOcupadoAsync(string nombre, Guid? excluirId, CancellationToken cancellationToken = default)
+    {
+        var n = nombre.Trim().ToLower();
+        if (excluirId is { } id)
+        {
+            // Si conserva su nombre actual, no se le exige nada (puede haber repetidos de antes de la regla).
+            if (await DbSet.AnyAsync(x => x.Id == id && x.Nombre.ToLower() == n, cancellationToken)) return false;
+            return await DbSet.AnyAsync(x => x.Id != id && x.Nombre.ToLower() == n, cancellationToken);
+        }
+        return await DbSet.AnyAsync(x => x.Nombre.ToLower() == n, cancellationToken);
+    }
+    public Task<int> ContarProyectosAsync(Guid clienteId, CancellationToken cancellationToken = default) =>
+        context.Proyectos.CountAsync(p => p.ClienteId == clienteId, cancellationToken);
     public override Task<Cliente?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         DbSet.Include(x => x.Telefonos).Include(x => x.Emails).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     // Include(x => x.Proyectos) agregado para el endpoint de prioridad (docs/24) -- necesita el

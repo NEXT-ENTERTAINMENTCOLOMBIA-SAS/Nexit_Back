@@ -20,6 +20,29 @@ public class ClientesTests
     }
 
     [Fact]
+    public async Task CreateValidator_rechaza_el_mismo_correo_dos_veces_en_la_lista()
+    {
+        var repository = new Mock<IClienteRepository>();
+        var dto = new CreateClienteDto { Nombre = "Nexit", Emails = [new ClienteEmailDto { Email = "a@nexit.com" }, new ClienteEmailDto { Email = " A@Nexit.com" }] };
+        var result = await new CreateClienteValidator(repository.Object).TestValidateAsync(dto);
+        result.ShouldHaveValidationErrorFor(x => x.Emails).WithErrorMessage("Hay un correo repetido en la lista.");
+    }
+
+    [Fact]
+    public async Task CreateValidator_rechaza_notas_y_sitio_web_peligrosos_o_enormes()
+    {
+        var repository = new Mock<IClienteRepository>();
+        var dto = new CreateClienteDto { Nombre = "Nexit", Notas = new string('x', 20_001), Web = "javascript:alert(1)" };
+        var result = await new CreateClienteValidator(repository.Object).TestValidateAsync(dto);
+        result.ShouldHaveValidationErrorFor(x => x.Notas);
+        result.ShouldHaveValidationErrorFor(x => x.Web);
+
+        var ok = await new CreateClienteValidator(repository.Object).TestValidateAsync(new CreateClienteDto { Nombre = "Nexit", Notas = new string('x', 20_000), Web = "empresa.com:8080/x" });
+        ok.ShouldNotHaveValidationErrorFor(x => x.Notas);
+        ok.ShouldNotHaveValidationErrorFor(x => x.Web);
+    }
+
+    [Fact]
     public async Task CreateValidator_rejects_duplicate_email()
     {
         var repository = new Mock<IClienteRepository>();

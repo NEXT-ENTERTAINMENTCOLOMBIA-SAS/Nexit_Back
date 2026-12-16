@@ -67,7 +67,7 @@ public class ProyectosImportExporter(
             var fila = i + 2;
             hoja.Cell(fila, 1).Value = p.Nombre;
             hoja.Cell(fila, 2).Value = p.ClienteId.HasValue && nombresClientes.TryGetValue(p.ClienteId.Value, out var nombreCliente) ? nombreCliente : "";
-            hoja.Cell(fila, 3).Value = p.ContactoProyecto ?? "";
+            hoja.Cell(fila, 3).Value = ExcelSeguro.Celda(p.ContactoProyecto);
             hoja.Cell(fila, 4).Value = p.TipoProyecto ?? "";
             hoja.Cell(fila, 5).Value = p.Prioridad ?? "";
             hoja.Cell(fila, 6).Value = p.Ciudad ?? "";
@@ -80,7 +80,7 @@ public class ProyectosImportExporter(
             hoja.Cell(fila, 13).Value = p.NumeroFactura ?? "";
             hoja.Cell(fila, 14).Value = p.Pagado ? "Sí" : "No";
             if (p.FechaPago.HasValue) hoja.Cell(fila, 15).Value = p.FechaPago.Value;
-            hoja.Cell(fila, 16).Value = p.Notas ?? "";
+            hoja.Cell(fila, 16).Value = ExcelSeguro.Celda(p.Notas);
         }
         for (var i = 1; i <= Columnas.Length; i++) hoja.Column(i).AdjustToContents();
 
@@ -92,7 +92,7 @@ public class ProyectosImportExporter(
     public async Task<ImportarResultadoDto> ImportarAsync(Stream archivo, Guid usuarioId, string? usuarioRol, CancellationToken cancellationToken = default)
     {
         var resultado = new ImportarResultadoDto();
-        using var workbook = new XLWorkbook(archivo);
+        using var workbook = ExcelSeguro.Abrir(archivo);
         var hoja = workbook.Worksheet(1);
         var ultimaFila = hoja.LastRowUsed()?.RowNumber() ?? 1;
 

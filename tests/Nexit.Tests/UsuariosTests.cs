@@ -102,6 +102,41 @@ public class UsuariosTests
         Assert.Equal("Alicia", result.Nombre);
     }
 
+    [Fact]
+    public async Task ActualizarUsuario_rejects_an_admin_promoting_themselves_to_super_admin()
+    {
+        var repository = new Mock<IUsuarioRepository>();
+        var id = Guid.NewGuid();
+        repository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(new Usuario { Id = id, Rol = Roles.Admin, Activo = true });
+
+        await Assert.ThrowsAsync<ForbiddenOperationException>(() => new ActualizarUsuarioUseCase(repository.Object, Mock.Of<IEmailService>(), ConfiguracionVacia, Mock.Of<IUnitOfWork>())
+            .ExecuteAsync(id, new UpdateUsuarioDto { Nombre = "Ana", Apellido = "Ruiz", Rol = Roles.SuperAdmin, Activo = true }, id));
+    }
+
+    [Fact]
+    public async Task ActualizarUsuario_allows_an_admin_to_edit_their_own_name_keeping_their_role()
+    {
+        var repository = new Mock<IUsuarioRepository>();
+        var id = Guid.NewGuid();
+        repository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(new Usuario { Id = id, Rol = Roles.Admin, Activo = true });
+
+        var result = await new ActualizarUsuarioUseCase(repository.Object, Mock.Of<IEmailService>(), ConfiguracionVacia, Mock.Of<IUnitOfWork>())
+            .ExecuteAsync(id, new UpdateUsuarioDto { Nombre = "Ana", Apellido = "Ruiz", Rol = Roles.Admin, Activo = true }, id);
+
+        Assert.Equal("Ana", result.Nombre);
+    }
+
+    [Fact]
+    public async Task ActualizarUsuario_rejects_someone_else_editing_the_super_admin()
+    {
+        var repository = new Mock<IUsuarioRepository>();
+        var id = Guid.NewGuid();
+        repository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(new Usuario { Id = id, Rol = Roles.SuperAdmin, Activo = true });
+
+        await Assert.ThrowsAsync<ForbiddenOperationException>(() => new ActualizarUsuarioUseCase(repository.Object, Mock.Of<IEmailService>(), ConfiguracionVacia, Mock.Of<IUnitOfWork>())
+            .ExecuteAsync(id, new UpdateUsuarioDto { Nombre = "Alicia", Apellido = "Medina", Rol = Roles.Admin, Activo = false }, Guid.NewGuid()));
+    }
+
     // Los tres tests de EliminarUsuarioUseCase se movieron a SolicitudesEliminacionTests el
     // 2026-09-08 junto con la lógica: eliminar a una persona ya no es una acción directa, es aprobar
     // una solicitud de tipo "usuario" (docs/40).
@@ -247,7 +282,7 @@ public class UsuariosTests
         var repository = new Mock<IUsuarioRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() =>
             new RegistrarUsuarioUseCase(repository.Object, authAdmin.Object, uow.Object)
                 .ExecuteAsync(new RegistrarUsuarioDto { Nombre = "Nueva", Apellido = "Persona", Email = "nueva@agencianextmkt.com" }, Guid.NewGuid()));
 

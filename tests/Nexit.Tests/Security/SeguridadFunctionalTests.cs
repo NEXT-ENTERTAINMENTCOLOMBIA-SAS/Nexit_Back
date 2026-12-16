@@ -46,7 +46,7 @@ public class SeguridadFunctionalTests(NexitFunctionalApiFactory factory) : Funct
     {
         // Mass assignment / escalamiento de privilegios (OWASP API3:2023): un "miembro" no tiene por
         // qué poder volverse el gerente responsable de un proyecto solo porque lo puso en el JSON de la
-        // petición -- la regla de negocio (ProyectoRules, ver CrearProyectoUseCase) debe ignorarlo.
+        // petición -- la regla de negocio (ver CrearProyectoUseCase) lo rechaza.
         var miembroId = UsuarioSembradoId("miembro");
         var otroUsuarioId = UsuarioSembradoId("admin"); // intenta autoasignarse el id de otra persona real
         var client = ClientAs("miembro");
@@ -56,11 +56,10 @@ public class SeguridadFunctionalTests(NexitFunctionalApiFactory factory) : Funct
             Nombre = "Proyecto de prueba de mass assignment", EstadoId = EstadoProyectoId, GerenteId = otroUsuarioId
         });
 
-        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
-        var proyecto = await respuesta.Content.ReadFromJsonAsync<ProyectoResponseDto>();
-        // Ni el id que mandó ("otroUsuarioId") ni el suyo propio -- un miembro nunca queda como gerente.
-        Assert.Null(proyecto!.GerenteId);
-        Assert.NotEqual(miembroId, proyecto.GerenteId);
+        // Antes se ignoraba en silencio (201 sin gerente); desde la auditoría 2026-12-15 se rechaza con
+        // 403, igual que al editar: el miembro sabe que no puede, y no se crea nada a medias.
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.NotEqual(miembroId, otroUsuarioId);
     }
 
     [Fact]

@@ -58,12 +58,12 @@ public class CatalogosService(ICatalogosRepository repository, IUnitOfWork unitO
     public async Task<IReadOnlyList<EstadoProyectoDto>> GetEstadosAsync(short? fase, CancellationToken ct = default) => (await repository.GetEstadosAsync(fase, ct)).Select(x => new EstadoProyectoDto(x.Id, x.Nombre, x.Fase, x.Orden)).ToList();
     public async Task<EstadoProyectoDto> CrearEstadoAsync(CrearEstadoProyectoDto input, CancellationToken ct = default)
     {
-        _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new BusinessRuleException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, null, ct);
+        _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new DatosInvalidosException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, null, ct);
         var entity = new EstadoProyecto { Nombre = input.Nombre.Trim(), Fase = input.Fase, Orden = input.Orden }; await repository.AddAsync(entity, ct); await unitOfWork.SaveChangesAsync(ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
     }
     public async Task<EstadoProyectoDto> ActualizarEstadoAsync(Guid id, CrearEstadoProyectoDto input, CancellationToken ct = default)
     {
-        var entity = await repository.GetEstadoAsync(id, ct) ?? throw NoEncontrada<EstadoProyecto>(id); _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new BusinessRuleException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, id, ct);
+        var entity = await repository.GetEstadoAsync(id, ct) ?? throw NoEncontrada<EstadoProyecto>(id); _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new DatosInvalidosException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, id, ct);
         entity.Nombre = input.Nombre.Trim(); entity.Fase = input.Fase; entity.Orden = input.Orden; repository.Update(entity); await unitOfWork.SaveChangesAsync(ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
     }
     public async Task<IReadOnlyList<EtapaClienteDto>> GetEtapasClienteAsync(CancellationToken ct = default) => (await repository.GetEtapasClienteAsync(ct)).Select(x => new EtapaClienteDto(x.Id, x.Nombre, x.Orden, x.PorcentajeProceso)).ToList();
@@ -95,7 +95,7 @@ public class CatalogosService(ICatalogosRepository repository, IUnitOfWork unitO
             case "estados-proveedor": await Eliminar(await repository.GetEstadoProveedorAsync(id, ct), id, ct); break;
             case "estados-proyecto": await Eliminar(await repository.GetEstadoAsync(id, ct), id, ct); break;
             case "etapas-cliente": await Eliminar(await repository.GetEtapaClienteAsync(id, ct), id, ct); break;
-            default: throw new BusinessRuleException("Tipo de catálogo no válido.");
+            default: throw new DatosInvalidosException("Tipo de catálogo no válido.");
         }
     }
     private async Task<ItemCatalogoDto> CrearItem<T>(NombreDto input, CancellationToken ct, Func<string, T> factory, Func<T, ItemCatalogoDto> map) where T : class
@@ -104,7 +104,7 @@ public class CatalogosService(ICatalogosRepository repository, IUnitOfWork unitO
     { var entity = await get(id, ct) ?? throw NoEncontrada<T>(id); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<T>(input.Nombre, id, ct); setName(entity, input.Nombre.Trim()); repository.Update(entity); await unitOfWork.SaveChangesAsync(ct); return map(entity); }
     private async Task Eliminar<T>(T? entity, Guid id, CancellationToken ct) where T : class { if (entity is null) throw NoEncontrada<T>(id); await repository.DeleteAsync(entity, ct); await unitOfWork.SaveChangesAsync(ct); }
     private async Task AsegurarNombreDisponible<T>(string nombre, Guid? id, CancellationToken ct) where T : class { if (await repository.NombreExisteAsync<T>(nombre.Trim(), id, ct)) throw new BusinessRuleException("Ya existe un registro con ese nombre."); }
-    private static void ValidarNombre(string nombre) { if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length > 255) throw new BusinessRuleException("El nombre es requerido y no puede exceder 255 caracteres."); }
-    private static void ValidarPorcentaje(short porcentaje) { if (porcentaje is < 0 or > 100) throw new BusinessRuleException("El porcentaje del proceso debe estar entre 0 y 100."); }
+    private static void ValidarNombre(string nombre) { if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length > 255) throw new DatosInvalidosException("El nombre es requerido y no puede exceder 255 caracteres."); }
+    private static void ValidarPorcentaje(short porcentaje) { if (porcentaje is < 0 or > 100) throw new DatosInvalidosException("El porcentaje del proceso debe estar entre 0 y 100."); }
     private static EntityNotFoundException NoEncontrada<T>(Guid id) => new(typeof(T).Name, id);
 }

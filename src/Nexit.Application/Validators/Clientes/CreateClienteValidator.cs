@@ -8,7 +8,15 @@ public class CreateClienteValidator : AbstractValidator<CreateClienteDto>
 {
     public CreateClienteValidator(IClienteRepository repository)
     {
-        RuleFor(x => x.Nombre).NotEmpty().MaximumLength(255);
+        RuleFor(x => x.Nombre).NotEmpty().MaximumLength(255)
+            // Dos clientes con el mismo nombre confunden listas, reportes y la importación (que actualiza por nombre).
+            .MustAsync(async (nombre, ct) => string.IsNullOrWhiteSpace(nombre) || !await repository.NombreOcupadoAsync(nombre, null, ct))
+            .WithMessage("Ya existe un cliente con ese nombre.");
+        RuleFor(x => x.Web).SitioWebSeguro();
+        RuleFor(x => x.Direccion).TextoLargo("Dirección");
+        RuleFor(x => x.Notas).TextoLargo("Notas");
+        RuleFor(x => x.Emails).SinRepetidos(m => m.Email, "Hay un correo repetido en la lista.");
+        RuleFor(x => x.Telefonos).SinRepetidos(t => t.Telefono, "Hay un teléfono repetido en la lista.");
         this.AddDineroRules(x => x.ValorReferenciaMonto, x => x.Moneda);
         RuleFor(x => x.Estado).Must(e => e is "Activo" or "Prospecto" or "Inactivo").WithMessage("Estado inválido");
         // Lista simple de correos, sin "principal" (2026-09-06) -- un cliente puede tener más de uno.

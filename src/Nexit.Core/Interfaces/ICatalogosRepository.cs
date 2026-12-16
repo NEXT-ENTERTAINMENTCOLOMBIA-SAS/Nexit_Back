@@ -10,6 +10,8 @@ public interface ICatalogosRepository
     Task<Region?> GetRegionAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Ciudad>> GetCiudadesAsync(Guid regionId, CancellationToken cancellationToken = default);
     Task<Ciudad?> GetCiudadAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Varias ciudades en una sola consulta (exportaciones).</summary>
+    Task<IReadOnlyList<Ciudad>> GetCiudadesPorIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CategoriaProveedor>> GetCategoriasAsync(CancellationToken cancellationToken = default);
     Task<CategoriaProveedor?> GetCategoriaAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Servicio>> GetServiciosAsync(CancellationToken cancellationToken = default);

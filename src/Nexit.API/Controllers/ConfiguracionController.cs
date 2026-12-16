@@ -18,7 +18,14 @@ public class ConfiguracionController(IConfiguracionService configuracion) : Base
     public async Task<ActionResult<IReadOnlyList<RolConfigDto>>> GetRoles(CancellationToken ct) => Ok(await configuracion.GetRolesAsync(ct));
 
     [HttpPut("roles/{rol}"), Authorize(Policy = "AdminOrAbove")]
-    public async Task<ActionResult<RolConfigDto>> ActualizarRol(string rol, ActualizarRolConfigDto dto, CancellationToken ct) => Ok(await configuracion.ActualizarRolAsync(rol, dto, ct));
+    public async Task<ActionResult<RolConfigDto>> ActualizarRol(string rol, ActualizarRolConfigDto dto, CancellationToken ct)
+    {
+        // El nombre y la descripción del rol super_admin solo los cambia la super_admin (auditoría
+        // 2026-12-15: una admin podía renombrarlo).
+        if (rol == Nexit.Core.Constants.Roles.SuperAdmin && GetUserRole() != Nexit.Core.Constants.Roles.SuperAdmin)
+            throw new Nexit.Core.Exceptions.ForbiddenOperationException("Solo la super administradora puede cambiar cómo se llama su propio rol.");
+        return Ok(await configuracion.ActualizarRolAsync(rol, dto, ct));
+    }
 
     [HttpGet("opciones")]
     public async Task<ActionResult<IReadOnlyDictionary<string, List<OpcionConfigDto>>>> GetOpciones(CancellationToken ct) => Ok(await configuracion.GetOpcionesAsync(ct));

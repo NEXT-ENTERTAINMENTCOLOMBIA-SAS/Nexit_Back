@@ -8,6 +8,7 @@ namespace Nexit.API.Controllers;
 
 [ApiController]
 [Authorize]
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("api")] // no hereda de BaseController: sin esto, subir archivos quedaba sin límite
 [Route("api/clientes/{clienteId:guid}/adjuntos")]
 public class ClienteAdjuntosController(IClienteAdjuntosUseCase adjuntos) : ControllerBase
 {
@@ -22,7 +23,7 @@ public class ClienteAdjuntosController(IClienteAdjuntosUseCase adjuntos) : Contr
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ClienteAdjuntoDto>> Subir(Guid clienteId, IFormFile? archivo, CancellationToken ct)
     {
-        if (archivo is null || archivo.Length == 0) throw new BusinessRuleException("Debes adjuntar un archivo.");
+        if (archivo is null || archivo.Length == 0) throw new DatosInvalidosException("Debes adjuntar un archivo.");
         await using var contenido = archivo.OpenReadStream();
         var resultado = await adjuntos.SubirAsync(clienteId, archivo.FileName, archivo.ContentType, archivo.Length, contenido, ct);
         return Ok(resultado);

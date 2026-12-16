@@ -80,6 +80,9 @@ try
     // esos tokens vencen y se renuevan (hasta ~1 hora). Una cuenta recién desactivada conserva
     // acceso durante el resto de la vida de su token actual -- es la única ventana conocida.
     bool IsActive(System.Security.Claims.ClaimsPrincipal user) => !user.HasClaim("user_active", "false");
+    // El rol para autorizar sale de la base, no del token (ver Filters/RolDesdeBaseClaimsTransformation.cs).
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation, Nexit.API.Filters.RolDesdeBaseClaimsTransformation>();
     builder.Services.AddAuthorization(options =>
     {
         options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(context => IsActive(context.User)).Build();
@@ -172,7 +175,11 @@ try
     app.UseRateLimiter();
     app.UseAuthorization();
     app.MapNexitHealth();
-    app.MapControllers().RequireRateLimiting("api");
+    // La política "api" se aplica con [EnableRateLimiting("api")] en BaseController, NO con
+    // RequireRateLimiting("api") aquí: una convención agregada en MapControllers queda DESPUÉS del atributo
+    // de la acción en los metadatos y le ganaba, así que GET /api/auth/estado-cuenta terminaba con 100/min
+    // en vez de su límite estricto "auth-anon" (8/min por IP) -- auditoría 2026-12-15.
+    app.MapControllers();
     app.Run();
 }
 catch (Exception ex)

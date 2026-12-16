@@ -4,8 +4,9 @@ obj/
 .vscode/
 *.user
 *.suo
-appsettings.Production.json
-src/Nexit.API/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Development.json
+**/appsettings.*.local.json
 .env
 .env.local
 logs/

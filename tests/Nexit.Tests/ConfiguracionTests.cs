@@ -66,14 +66,14 @@ public class ConfiguracionTests
     [InlineData("jefe")]
     [InlineData("")]
     public async Task ActualizarRol_rechaza_una_clave_que_no_es_un_rol(string rol) =>
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync(rol, new ActualizarRolConfigDto { Etiqueta = "X" }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync(rol, new ActualizarRolConfigDto { Etiqueta = "X" }));
 
     [Fact]
     public async Task ActualizarRol_rechaza_nombre_vacio_o_demasiado_largo()
     {
         _repo.Setup(x => x.GetRolesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("admin", new ActualizarRolConfigDto { Etiqueta = "   " }));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("admin", new ActualizarRolConfigDto { Etiqueta = new string('a', 61) }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("admin", new ActualizarRolConfigDto { Etiqueta = "   " }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("admin", new ActualizarRolConfigDto { Etiqueta = new string('a', 61) }));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class ConfiguracionTests
     {
         _repo.Setup(x => x.GetRolesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);   // por defecto: admin = "Admin"
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("manager", new ActualizarRolConfigDto { Etiqueta = "admin" }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().ActualizarRolAsync("manager", new ActualizarRolConfigDto { Etiqueta = "admin" }));
     }
 
     [Fact]
@@ -114,10 +114,10 @@ public class ConfiguracionTests
     {
         _repo.Setup(x => x.OpcionExisteAsync("prioridad", "Alta", null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = "Alta" }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = "Alta" }));
         await Assert.ThrowsAsync<EntityNotFoundException>(() => Servicio().CrearOpcionAsync("inventada", new GuardarOpcionDto { Valor = "X" }));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = "  " }));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = new string('x', 101) }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = "  " }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().CrearOpcionAsync("prioridad", new GuardarOpcionDto { Valor = new string('x', 101) }));
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public class ConfiguracionTests
         var alta = new OpcionConfig { Lista = "prioridad", Valor = "Alta", Orden = 1 };
         _repo.Setup(x => x.GetOpcionAsync("prioridad", alta.Id, It.IsAny<CancellationToken>())).ReturnsAsync(alta);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().ActualizarOpcionAsync("prioridad", alta.Id, new GuardarOpcionDto { Valor = "Urgente" }));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().EliminarOpcionAsync("prioridad", alta.Id));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().ActualizarOpcionAsync("prioridad", alta.Id, new GuardarOpcionDto { Valor = "Urgente" }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().EliminarOpcionAsync("prioridad", alta.Id));
         _repo.Verify(x => x.RenombrarOpcionAsync(It.IsAny<OpcionConfig>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(x => x.RemoveOpcion(It.IsAny<OpcionConfig>()), Times.Never);
     }
@@ -175,14 +175,14 @@ public class ConfiguracionTests
     [InlineData("a@b.com")]
     [InlineData(".com")]
     public async Task CrearDominio_rechaza_dominios_invalidos(string entrada) =>
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().CrearDominioAsync(new GuardarDominioDto { Dominio = entrada }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().CrearDominioAsync(new GuardarDominioDto { Dominio = entrada }));
 
     [Fact]
     public async Task CrearDominio_rechaza_uno_ya_permitido()
     {
         _repo.Setup(x => x.DominioExisteAsync("empresa.com", It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().CrearDominioAsync(new GuardarDominioDto { Dominio = "empresa.com" }));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().CrearDominioAsync(new GuardarDominioDto { Dominio = "empresa.com" }));
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public class ConfiguracionTests
         _repo.Setup(x => x.GetDominioAsync(d.Id, It.IsAny<CancellationToken>())).ReturnsAsync(d);
         _repo.Setup(x => x.ContarDominiosAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => Servicio().EliminarDominioAsync(d.Id));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => Servicio().EliminarDominioAsync(d.Id));
         _repo.Verify(x => x.RemoveDominio(It.IsAny<DominioCorreoPermitido>()), Times.Never);
     }
 

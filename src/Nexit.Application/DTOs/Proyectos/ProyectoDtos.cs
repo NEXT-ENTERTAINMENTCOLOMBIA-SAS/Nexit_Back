@@ -41,11 +41,14 @@ public class CrearProyectoDto
 public class ActualizarProyectoDto : CrearProyectoDto
 {
     public Guid Id { get; set; }
+    /// <summary>Versión que el front cargó (ver Proyecto.Version). Opcional: si viene y ya no coincide, 409 conflicto_edicion.</summary>
+    public uint? Version { get; set; }
 }
 
 public class ProyectoResponseDto : CrearProyectoDto
 {
     public Guid Id { get; set; }
+    public uint Version { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }

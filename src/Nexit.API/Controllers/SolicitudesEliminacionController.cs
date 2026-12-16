@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Nexit.Application.DTOs.SolicitudesEliminacion;
 using Nexit.Application.UseCases.SolicitudesEliminacion;
+using Nexit.Core.Exceptions;
 
 namespace Nexit.API.Controllers;
 
@@ -39,7 +40,19 @@ public class SolicitudesEliminacionController(
     public async Task<ActionResult<IReadOnlyList<SolicitudEliminacionResponseDto>>> GetPendientesParaMi(CancellationToken ct) => Ok(await consultar.ListPendientesParaGerenteAsync(GetUserId(), ct));
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<SolicitudEliminacionResponseDto>> GetById(Guid id, CancellationToken ct) => Ok(await consultar.GetByIdAsync(id, ct));
+    public async Task<ActionResult<SolicitudEliminacionResponseDto>> GetById(Guid id, CancellationToken ct)
+    {
+        var solicitud = await consultar.GetByIdAsync(id, ct);
+        // Antes cualquier usuario con el id veía la solicitud de otra persona, con su motivo
+        // (auditoría 2026-12-15). Ahora solo quien la pidió, el gerente que debe endosarla o un admin.
+        var userId = GetUserId();
+        var puedeVer = GetUserRole() is "admin" or "super_admin"
+            || solicitud.SolicitadoPorId == userId
+            || solicitud.GerenteResponsableId == userId;
+        // Mismo 404 que si no existiera: así no se puede adivinar qué ids son reales.
+        if (!puedeVer) throw new EntityNotFoundException("SolicitudEliminacion", id);
+        return Ok(solicitud);
+    }
 
     [HttpPut("{id:guid}/aprobar-gerente")]
     public async Task<ActionResult<SolicitudEliminacionResponseDto>> AprobarGerente(Guid id, CancellationToken ct) => Ok(await aprobarGerente.ExecuteAsync(id, GetUserId(), ct));

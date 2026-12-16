@@ -1,3 +1,4 @@
+using Nexit.Application.UseCases.SolicitudesEliminacion;
 using Nexit.Application.DTOs.Proveedores;
 using Nexit.Application.UseCases.Clientes;
 using Nexit.Application.UseCases.Historial;
@@ -26,6 +27,7 @@ public class ActualizarProveedorUseCase(IProveedorRepository repository, ICatalo
     public async Task<ProveedorResponseDto> ExecuteAsync(UpdateProveedorDto input, Guid usuarioId, CancellationToken ct = default)
     {
         var proveedor = await repository.GetByIdAsync(input.Id, ct) ?? throw new EntityNotFoundException("Proveedor", input.Id);
+        if (input.Version.HasValue && input.Version.Value != proveedor.Version) throw new ConflictoEdicionException(); // edición simultánea, ver ActualizarClienteUseCase
         var antes = CambioDetector.Snapshot(proveedor);
         await ProveedorRules.ValidarCatalogos(input, catalogos, ct); ProveedorMapper.Apply(input, proveedor); proveedor.UpdatedAt = DateTime.UtcNow; proveedor.UpdatedBy = usuarioId;
         await HistorialRegistrador.RegistrarEdicionAsync(historial, "proveedor", proveedor.Id, usuarioId, antes, proveedor, ct);
@@ -45,13 +47,15 @@ public class ConsultarProveedoresUseCase(IProveedorRepository repository) : ICon
 
 public class EliminarProveedorUseCase(
     IProveedorRepository repository, IHistorialCambioRepository historial,
-    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork) : IEliminarProveedorUseCase
+    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork,
+    ISolicitudEliminacionRepository solicitudes) : IEliminarProveedorUseCase
 {
     public async Task ExecuteAsync(Guid id, Guid usuarioId, string? rol, CancellationToken ct = default)
     {
         if (await repository.GetByIdAsync(id, ct) is null) throw new EntityNotFoundException("Proveedor", id);
         await repository.DeleteAsync(id, ct);
         await HistorialRegistrador.RegistrarEliminacionAsync(historial, "proveedor", id, usuarioId, ct);
+        await CierreSolicitudesEliminacion.CerrarPorBorradoDirectoAsync(solicitudes, notificaciones, TiposEntidadEliminable.Proveedor, id, usuarioId, ct);
         // Eliminar aca es SuperAdminOnly (Alicia 2026-09-18, corrigio la decision anterior:
         // antes tambien podian manager/admin/director) -- ya no hace falta notificar a nadie
         // aparte, porque solo hay un rol que puede llegar a este punto.
@@ -75,7 +79,7 @@ internal static class ProveedorMapper
     }
     public static ProveedorResponseDto ToResponse(Proveedor entity) => new()
     {
-        Id = entity.Id, Nombre = entity.Nombre, PaisId = entity.PaisId, RegionId = entity.RegionId, CiudadId = entity.CiudadId, CategoriaId = entity.CategoriaId, Estado = entity.Estado, Contacto = entity.Contacto, CargoContacto = entity.CargoContacto, Web = entity.Web, Direccion = entity.Direccion, Aforo = entity.Aforo, CostoReferencia = entity.CostoReferencia, CostoReferenciaValor = entity.CostoReferenciaValor, Moneda = entity.Moneda, Score = entity.Score, Presupuesto = entity.Presupuesto, Cobertura = entity.Cobertura, Notas = entity.Notas, CreatedAt = entity.CreatedAt, UpdatedAt = entity.UpdatedAt,
+        Id = entity.Id, Nombre = entity.Nombre, PaisId = entity.PaisId, RegionId = entity.RegionId, CiudadId = entity.CiudadId, CategoriaId = entity.CategoriaId, Estado = entity.Estado, Contacto = entity.Contacto, CargoContacto = entity.CargoContacto, Web = entity.Web, Direccion = entity.Direccion, Aforo = entity.Aforo, CostoReferencia = entity.CostoReferencia, CostoReferenciaValor = entity.CostoReferenciaValor, Moneda = entity.Moneda, Score = entity.Score, Presupuesto = entity.Presupuesto, Cobertura = entity.Cobertura, Notas = entity.Notas, CreatedAt = entity.CreatedAt, UpdatedAt = entity.UpdatedAt, Version = entity.Version,
         Telefonos = entity.Telefonos.Select(x => new ProveedorTelefonoDto { Id = x.Id, Telefono = x.Telefono, Etiqueta = x.Etiqueta }).ToList(),
         Emails = entity.Emails.Select(x => new ProveedorEmailDto { Id = x.Id, Email = x.Email, Etiqueta = x.Etiqueta }).ToList(),
         ServicioIds = entity.Servicios.Select(x => x.ServicioId).ToList(),
@@ -90,21 +94,21 @@ internal static class ProveedorRules
 {
     public static async Task ValidarCatalogos(CreateProveedorDto dto, ICatalogosRepository catalogos, CancellationToken ct)
     {
-        if (await catalogos.GetPaisAsync(dto.PaisId, ct) is null) throw new BusinessRuleException("El país indicado no existe.");
-        if (await catalogos.GetCategoriaAsync(dto.CategoriaId, ct) is null) throw new BusinessRuleException("La categoría indicada no existe.");
+        if (await catalogos.GetPaisAsync(dto.PaisId, ct) is null) throw new DatosInvalidosException("El país indicado no existe.");
+        if (await catalogos.GetCategoriaAsync(dto.CategoriaId, ct) is null) throw new DatosInvalidosException("La categoría indicada no existe.");
         Region? region = null;
         if (dto.RegionId.HasValue)
         {
-            region = await catalogos.GetRegionAsync(dto.RegionId.Value, ct) ?? throw new BusinessRuleException("La región indicada no existe.");
-            if (region.PaisId != dto.PaisId) throw new BusinessRuleException("La región no pertenece al país indicado.");
+            region = await catalogos.GetRegionAsync(dto.RegionId.Value, ct) ?? throw new DatosInvalidosException("La región indicada no existe.");
+            if (region.PaisId != dto.PaisId) throw new DatosInvalidosException("La región no pertenece al país indicado.");
         }
         if (dto.CiudadId.HasValue)
         {
-            var ciudad = await catalogos.GetCiudadAsync(dto.CiudadId.Value, ct) ?? throw new BusinessRuleException("La ciudad indicada no existe.");
-            if (region is null || ciudad.RegionId != region.Id) throw new BusinessRuleException("La ciudad no pertenece a la región indicada.");
+            var ciudad = await catalogos.GetCiudadAsync(dto.CiudadId.Value, ct) ?? throw new DatosInvalidosException("La ciudad indicada no existe.");
+            if (region is null || ciudad.RegionId != region.Id) throw new DatosInvalidosException("La ciudad no pertenece a la región indicada.");
         }
         foreach (var servicioId in dto.ServicioIds.Distinct())
-            if (await catalogos.GetServicioAsync(servicioId, ct) is null) throw new BusinessRuleException("Uno de los servicios indicados no existe.");
+            if (await catalogos.GetServicioAsync(servicioId, ct) is null) throw new DatosInvalidosException("Uno de los servicios indicados no existe.");
     }
 }
 

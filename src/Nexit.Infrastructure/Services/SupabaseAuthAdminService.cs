@@ -55,7 +55,7 @@ public class SupabaseAuthAdminService(IConfiguration configuration, ILogger<Supa
         {
             // A diferencia de EliminarCuentaAsync, acá SÍ se lanza -- ver el comentario en
             // ISupabaseAuthAdminService sobre por qué invitar no puede fallar en silencio.
-            throw new BusinessRuleException("No se pudo enviar la invitación: el envío de correos todavía no está configurado. Avísale al equipo técnico (falta Supabase:ProjectUrl y Supabase:ServiceRoleKey, mismas claves que usa la eliminación automática de cuentas, ver docs/17).");
+            throw SinConfigurar("No se pudo enviar la invitación: el envío de invitaciones todavía no está configurado en el servidor. Avísale al equipo técnico.");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{projectUrl.TrimEnd('/')}/auth/v1/invite");
@@ -101,7 +101,7 @@ public class SupabaseAuthAdminService(IConfiguration configuration, ILogger<Supa
         var projectUrl = configuration["Supabase:ProjectUrl"];
         var serviceRoleKey = configuration["Supabase:ServiceRoleKey"];
         if (string.IsNullOrWhiteSpace(projectUrl) || string.IsNullOrWhiteSpace(serviceRoleKey))
-            throw new BusinessRuleException("No se pudo crear la cuenta: el alta de cuentas todavía no está configurada. Avísale al equipo técnico (falta Supabase:ProjectUrl y Supabase:ServiceRoleKey, las mismas claves que usa invitar, ver docs/17).");
+            throw SinConfigurar("No se pudo crear la cuenta: el alta de cuentas todavía no está configurada en el servidor. Avísale al equipo técnico.");
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{projectUrl.TrimEnd('/')}/auth/v1/admin/users");
         request.Headers.Add("apikey", serviceRoleKey);
@@ -138,5 +138,13 @@ public class SupabaseAuthAdminService(IConfiguration configuration, ILogger<Supa
             throw new BusinessRuleException("La cuenta se creó pero no se pudo confirmar. No la vuelvas a crear -- avísale al equipo técnico antes de reintentar, para no dejar una cuenta duplicada.");
         }
         return usuarioId;
+    }
+
+    // La persona usuaria ve un mensaje sin nombres de claves internas; el detalle técnico queda en el log
+    // del servidor (auditoría 2026-12-15: antes el mensaje mostraba "Supabase:ServiceRoleKey").
+    private BusinessRuleException SinConfigurar(string mensaje)
+    {
+        logger.LogWarning("Falta configurar Supabase:ProjectUrl y/o Supabase:ServiceRoleKey (docs/17, docs/25). {Mensaje}", mensaje);
+        return new BusinessRuleException(mensaje);
     }
 }

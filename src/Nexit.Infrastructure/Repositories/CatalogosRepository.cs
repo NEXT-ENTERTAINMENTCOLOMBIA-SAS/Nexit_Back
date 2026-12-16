@@ -13,6 +13,8 @@ public class CatalogosRepository(NexitDbContext context) : ICatalogosRepository
     public Task<Region?> GetRegionAsync(Guid id, CancellationToken cancellationToken = default) => context.Regiones.FindAsync([id], cancellationToken).AsTask();
     public async Task<IReadOnlyList<Ciudad>> GetCiudadesAsync(Guid regionId, CancellationToken cancellationToken = default) => await context.Ciudades.AsNoTracking().Where(x => x.RegionId == regionId).OrderBy(x => x.Nombre).ToListAsync(cancellationToken);
     public Task<Ciudad?> GetCiudadAsync(Guid id, CancellationToken cancellationToken = default) => context.Ciudades.FindAsync([id], cancellationToken).AsTask();
+    public async Task<IReadOnlyList<Ciudad>> GetCiudadesPorIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        ids.Count == 0 ? [] : await context.Ciudades.AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(cancellationToken);
     public async Task<IReadOnlyList<CategoriaProveedor>> GetCategoriasAsync(CancellationToken cancellationToken = default) => await context.CategoriasProveedor.AsNoTracking().OrderBy(x => x.Nombre).ToListAsync(cancellationToken);
     public Task<CategoriaProveedor?> GetCategoriaAsync(Guid id, CancellationToken cancellationToken = default) => context.CategoriasProveedor.FindAsync([id], cancellationToken).AsTask();
     public async Task<IReadOnlyList<Servicio>> GetServiciosAsync(CancellationToken cancellationToken = default) => await context.Servicios.AsNoTracking().OrderBy(x => x.Nombre).ToListAsync(cancellationToken);

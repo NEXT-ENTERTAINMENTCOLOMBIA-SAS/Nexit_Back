@@ -38,6 +38,21 @@ public class RateLimitingIntegrationTests(NexitApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task El_endpoint_publico_estado_cuenta_usa_su_limite_estricto_y_no_el_general()
+    {
+        // Regresión (auditoría 2026-12-15): RequireRateLimiting("api") en MapControllers le ganaba al
+        // [EnableRateLimiting("auth-anon")] de la acción, y este endpoint público quedaba con 100/min en
+        // vez de 8/min. Lo que importa acá es solo cuántas pasan antes del 429, no qué responde cada una.
+        var client = factory.CreateClient();
+        var estados = new List<HttpStatusCode>();
+        for (var i = 0; i < 12; i++)
+            estados.Add((await client.GetAsync($"/api/auth/estado-cuenta?email=limite{i}@agencianextmkt.com")).StatusCode);
+
+        Assert.True(estados.Count(s => s != (HttpStatusCode)429) <= 8, $"Pasaron {estados.Count(s => s != (HttpStatusCode)429)} peticiones; el límite es 8.");
+        Assert.Equal((HttpStatusCode)429, estados[^1]);
+    }
+
+    [Fact]
     public async Task Dos_usuarios_distintos_no_comparten_el_mismo_cupo()
     {
         // El limitador particiona por usuario autenticado (Program.cs), justamente para que varias

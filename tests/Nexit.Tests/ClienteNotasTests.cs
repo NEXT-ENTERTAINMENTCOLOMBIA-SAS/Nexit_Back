@@ -58,7 +58,7 @@ public class ClienteNotasTests
         var tarea = Caso().EliminarAsync(ClienteId, nota.Id, Autor, rol);
 
         if (permitido) { await tarea; _notas.Verify(x => x.DeleteAsync(nota.Id, It.IsAny<CancellationToken>()), Times.Once); }
-        else await Assert.ThrowsAsync<BusinessRuleException>(() => tarea);
+        else await Assert.ThrowsAsync<ForbiddenOperationException>(() => tarea);
     }
 
     [Fact]

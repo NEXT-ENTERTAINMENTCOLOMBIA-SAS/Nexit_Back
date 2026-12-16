@@ -39,7 +39,12 @@ public class CreateProveedorDto
     public List<Guid> ServicioIds { get; set; } = [];
 }
 
-public class UpdateProveedorDto : CreateProveedorDto { public Guid Id { get; set; } }
+public class UpdateProveedorDto : CreateProveedorDto
+{
+    public Guid Id { get; set; }
+    /// <summary>Versión que el front cargó (ver Proveedor.Version). Opcional: si viene y ya no coincide, 409 conflicto_edicion.</summary>
+    public uint? Version { get; set; }
+}
 
 /// <summary>Alguien marcado como "trabajando con este proveedor" (docs/19) -- los "circulitos" de la lista general.</summary>
 public class ColaboradorProveedorDto
@@ -52,6 +57,7 @@ public class ColaboradorProveedorDto
 public class ProveedorResponseDto : CreateProveedorDto
 {
     public Guid Id { get; set; }
+    public uint Version { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<ColaboradorProveedorDto> Colaboradores { get; set; } = [];

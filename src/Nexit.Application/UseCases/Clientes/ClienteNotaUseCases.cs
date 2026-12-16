@@ -47,7 +47,7 @@ public class ClienteNotasUseCase(IClienteRepository clientes, IClienteNotaReposi
         var nota = await notas.GetByIdAsync(notaId, ct);
         if (nota is null || nota.ClienteId != clienteId) throw new EntityNotFoundException("Nota", notaId);
         var esAdmin = rol is "admin" or "super_admin";
-        if (!esAdmin && nota.AutorId != usuarioId) throw new BusinessRuleException("Solo quien escribió la nota o un administrador puede borrarla.");
+        if (!esAdmin && nota.AutorId != usuarioId) throw new ForbiddenOperationException("Solo quien escribió la nota o un administrador puede borrarla.");
         await notas.DeleteAsync(notaId, ct);
         await unitOfWork.SaveChangesAsync(ct);
     }

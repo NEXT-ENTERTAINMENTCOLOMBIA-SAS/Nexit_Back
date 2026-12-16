@@ -23,7 +23,7 @@ public class ClientesController(ICrearClienteUseCase crear, IActualizarClienteUs
     [HttpGet("exportar")]
     public async Task<IActionResult> Exportar(CancellationToken cancellationToken)
     {
-        var bytes = importExporter.Exportar(await consultar.ListAsync(cancellationToken));
+        var bytes = await importExporter.ExportarAsync(await consultar.ListAsync(cancellationToken), cancellationToken);
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"clientes-{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
 
@@ -31,7 +31,7 @@ public class ClientesController(ICrearClienteUseCase crear, IActualizarClienteUs
     [HttpPost("importar"), Authorize(Policy = "AdminOrAbove")]
     public async Task<ActionResult<ImportarResultadoDto>> Importar(IFormFile? archivo, CancellationToken cancellationToken)
     {
-        if (archivo is null || archivo.Length == 0) throw new BusinessRuleException("Debes adjuntar un archivo .xlsx.");
+        if (archivo is null || archivo.Length == 0) throw new DatosInvalidosException("Debes adjuntar un archivo .xlsx.");
         await using var contenido = archivo.OpenReadStream();
         return Ok(await importExporter.ImportarAsync(contenido, GetUserId(), cancellationToken));
     }

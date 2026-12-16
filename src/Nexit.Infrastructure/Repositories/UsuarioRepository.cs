@@ -18,6 +18,9 @@ public class UsuarioRepository(NexitDbContext context) : Repository<Usuario>(con
     public async Task<bool?> EstaActivoAsync(Guid id, CancellationToken cancellationToken = default) =>
         await DbSet.AsNoTracking().Where(x => x.Id == id).Select(x => (bool?)x.Activo).FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<string?> GetRolAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().Where(x => x.Id == id).Select(x => x.Rol).FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Usuario>> GetInactivosDesdeAsync(DateTime limite, CancellationToken cancellationToken = default) =>
         await DbSet.Where(x => !x.Activo && x.FechaDesactivacion != null && x.FechaDesactivacion <= limite).ToListAsync(cancellationToken);
 }

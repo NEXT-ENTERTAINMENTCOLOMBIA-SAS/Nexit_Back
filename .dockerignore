@@ -5,12 +5,14 @@ docs/
 .git/
 .github/
 *.md
-appsettings.Development.json
-appsettings.Production.json
-.env
-.env.local
+# OJO: en .dockerignore un nombre sin ruta solo aplica a la raíz. Sin el **/ estos archivos (con
+# credenciales reales) entraban a la imagen al construirla desde una carpeta local (auditoría 2026-12-15).
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/.env
+**/.env.local
 **/logs/
-*.log
+**/*.log
 .vs/
 .vscode/
 TestResults/

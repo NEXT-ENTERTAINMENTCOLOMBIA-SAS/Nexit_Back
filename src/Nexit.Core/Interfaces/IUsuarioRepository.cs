@@ -27,4 +27,6 @@ public interface IUsuarioRepository : IRepository<Usuario>
     /// PerfilRequeridoFilter la llama en CADA petición autenticada.
     /// </summary>
     Task<bool?> EstaActivoAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Rol vigente en la base (null si no hay perfil) -- ver RolDesdeBaseClaimsTransformation.</summary>
+    Task<string?> GetRolAsync(Guid id, CancellationToken cancellationToken = default);
 }

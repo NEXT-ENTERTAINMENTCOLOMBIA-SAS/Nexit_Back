@@ -23,6 +23,11 @@ public class ConsultarPanelProjectManagersUseCase(IPanelProjectManagersRepositor
         if (soloGerenteId.HasValue) proyectos = proyectos.Where(p => p.GerenteId == soloGerenteId.Value).ToList();
         var gerenteIds = proyectos.Where(p => p.GerenteId.HasValue).Select(p => p.GerenteId!.Value).Distinct().ToList();
         var usuarios = await repository.GetPosiblesProjectManagersAsync(gerenteIds, ct);
+        // "Cada uno ve los suyos": GetPosiblesProjectManagers también trae a todos los managers aunque no
+        // tengan proyectos (para que un admin vea quién está libre). Con el filtro por persona eso le
+        // mostraba a un miembro la tarjeta en ceros de otros managers (hallazgo 2026-12-15): solo queda
+        // la tarjeta propia, y solo si de verdad es Project Manager de algo o es manager.
+        if (soloGerenteId.HasValue) usuarios = usuarios.Where(u => u.Id == soloGerenteId.Value).ToList();
 
         var tarjetas = new List<PanelPmProjectManagerDto>();
         foreach (var usuario in usuarios)

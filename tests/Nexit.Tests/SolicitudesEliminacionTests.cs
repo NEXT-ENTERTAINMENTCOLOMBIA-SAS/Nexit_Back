@@ -158,7 +158,7 @@ public class SolicitudesEliminacionTests
         solicitudes.Setup(x => x.GetByIdAsync(solicitudId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SolicitudEliminacion { Id = solicitudId, Estado = "pendiente_admin", GerenteResponsableId = gerenteId, TipoEntidad = "proyecto", EntidadId = Guid.NewGuid(), SolicitadoPorId = Guid.NewGuid() });
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new AprobarComoGerenteUseCase(solicitudes.Object, Mock.Of<IUsuarioRepository>(), Mock.Of<INotificacionRepository>(), Mock.Of<IUnitOfWork>())
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new AprobarComoGerenteUseCase(solicitudes.Object, Mock.Of<IUsuarioRepository>(), Mock.Of<INotificacionRepository>(), Mock.Of<IUnitOfWork>())
             .ExecuteAsync(solicitudId, gerenteId, CancellationToken.None));
     }
 
@@ -356,7 +356,7 @@ public class SolicitudesEliminacionTests
         solicitudes.Setup(x => x.GetByIdAsync(solicitudId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SolicitudEliminacion { Id = solicitudId, Estado = "pendiente_gerente", TipoEntidad = "cliente", EntidadId = Guid.NewGuid(), SolicitadoPorId = Guid.NewGuid() });
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new AprobarComoAdminUseCase(solicitudes.Object, Mock.Of<IClienteRepository>(), Mock.Of<IProveedorRepository>(), Mock.Of<IProyectoRepository>(), Mock.Of<IUsuarioRepository>(), Mock.Of<IUsuarioEliminadoRepository>(), Mock.Of<ISupabaseAuthAdminService>(), Mock.Of<INotificacionRepository>(), Mock.Of<IUnitOfWork>())
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new AprobarComoAdminUseCase(solicitudes.Object, Mock.Of<IClienteRepository>(), Mock.Of<IProveedorRepository>(), Mock.Of<IProyectoRepository>(), Mock.Of<IUsuarioRepository>(), Mock.Of<IUsuarioEliminadoRepository>(), Mock.Of<ISupabaseAuthAdminService>(), Mock.Of<INotificacionRepository>(), Mock.Of<IUnitOfWork>())
             .ExecuteAsync(solicitudId, Guid.NewGuid(), new RevisionSolicitudDto(), CancellationToken.None));
     }
 

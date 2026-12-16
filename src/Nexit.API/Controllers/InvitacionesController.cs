@@ -59,7 +59,7 @@ public class InvitacionesController(
     [HttpPost("importar"), Authorize(Policy = "AdminOrAbove")]
     public async Task<ActionResult<ImportarResultadoDto>> ImportarInvitaciones(IFormFile? archivo, CancellationToken ct)
     {
-        if (archivo is null || archivo.Length == 0) throw new BusinessRuleException("Debes adjuntar un archivo .xlsx.");
+        if (archivo is null || archivo.Length == 0) throw new DatosInvalidosException("Debes adjuntar un archivo .xlsx.");
         await using var contenido = archivo.OpenReadStream();
         return Ok(await importExporter.ImportarInvitacionesAsync(contenido, GetUserId(), ct));
     }

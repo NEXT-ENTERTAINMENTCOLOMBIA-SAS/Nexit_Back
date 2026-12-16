@@ -167,15 +167,15 @@ namespace Nexit.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor_referencia_monto");
 
-                    b.Property<string>("Web")
-                        .HasColumnType("text")
-                        .HasColumnName("web");
-
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Web")
+                        .HasColumnType("text")
+                        .HasColumnName("web");
 
                     b.HasKey("Id")
                         .HasName("pk_clientes");
@@ -982,15 +982,15 @@ namespace Nexit.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
-                    b.Property<string>("Web")
-                        .HasColumnType("text")
-                        .HasColumnName("web");
-
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<string>("Web")
+                        .HasColumnType("text")
+                        .HasColumnName("web");
 
                     b.HasKey("Id")
                         .HasName("pk_proveedores");
@@ -1315,7 +1315,7 @@ namespace Nexit.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")

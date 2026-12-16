@@ -36,6 +36,9 @@ public class ActualizarClienteUseCase(IClienteRepository repository, IHistorialC
     public async Task<ClienteResponseDto> ExecuteAsync(UpdateClienteDto input, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         var cliente = await repository.GetByIdAsync(input.Id, cancellationToken) ?? throw new EntityNotFoundException("Cliente", input.Id);
+        // Edición simultánea: si el front mandó la versión que cargó y ya no es la actual, otra persona
+        // guardó antes. El hueco entre esta lectura y el guardado lo cubre el token de concurrencia (xmin).
+        if (input.Version.HasValue && input.Version.Value != cliente.Version) throw new ConflictoEdicionException();
         var antes = CambioDetector.Snapshot(cliente);
         ClienteMapper.Apply(input, cliente);
         cliente.Telefonos.Clear();
@@ -105,7 +108,7 @@ internal static class ClienteMapper
         Id = cliente.Id, Nombre = cliente.Nombre, Sector = cliente.Sector, PaisId = cliente.PaisId, RegionId = cliente.RegionId,
         CiudadId = cliente.CiudadId, Estado = cliente.Estado, EtapaId = cliente.EtapaId, Ciudad = cliente.Ciudad, Direccion = cliente.Direccion,
         Web = cliente.Web, Contacto = cliente.Contacto, CargoContacto = cliente.CargoContacto,
-        ValorReferencia = cliente.ValorReferencia, ValorReferenciaMonto = cliente.ValorReferenciaMonto, Moneda = cliente.Moneda, Notas = cliente.Notas, CreatedAt = cliente.CreatedAt, UpdatedAt = cliente.UpdatedAt,
+        ValorReferencia = cliente.ValorReferencia, ValorReferenciaMonto = cliente.ValorReferenciaMonto, Moneda = cliente.Moneda, Notas = cliente.Notas, CreatedAt = cliente.CreatedAt, UpdatedAt = cliente.UpdatedAt, Version = cliente.Version,
         Telefonos = cliente.Telefonos.Select(phone => new ClienteTelefonoDto { Id = phone.Id, Telefono = phone.Telefono, Etiqueta = phone.Etiqueta }).ToList(),
         Emails = cliente.Emails.Select(mail => new ClienteEmailDto { Id = mail.Id, Email = mail.Email, Etiqueta = mail.Etiqueta }).ToList()
     };
@@ -113,13 +116,16 @@ internal static class ClienteMapper
 
 public class EliminarClienteUseCase(
     IClienteRepository repository, IHistorialCambioRepository historial,
-    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork) : IEliminarClienteUseCase
+    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork,
+    ISolicitudEliminacionRepository solicitudes) : IEliminarClienteUseCase
 {
     public async Task ExecuteAsync(Guid id, Guid usuarioId, string? rol, CancellationToken cancellationToken = default)
     {
         if (await repository.GetByIdAsync(id, cancellationToken) is null) throw new EntityNotFoundException("Cliente", id);
+        await ReglaClienteConProyectos.ExigirSinProyectosAsync(repository, id, cancellationToken);
         await repository.DeleteAsync(id, cancellationToken);
         await HistorialRegistrador.RegistrarEliminacionAsync(historial, "cliente", id, usuarioId, cancellationToken);
+        await CierreSolicitudesEliminacion.CerrarPorBorradoDirectoAsync(solicitudes, notificaciones, TiposEntidadEliminable.Cliente, id, usuarioId, cancellationToken);
         // Eliminar aca es SuperAdminOnly (Alicia 2026-09-18, corrigio la decision anterior:
         // antes tambien podian manager/admin/director) -- ya no hace falta notificar a nadie
         // aparte, porque solo hay un rol que puede llegar a este punto.

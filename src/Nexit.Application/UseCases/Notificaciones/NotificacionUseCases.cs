@@ -81,7 +81,7 @@ internal static class NotificacionFactory
         UsuarioDestinatarioId = adminId, Tipo = "solicitud_eliminacion_creada",
         Titulo = $"Solicitud para eliminar {Articulo(solicitud.TipoEntidad)}",
         Mensaje = totalPendientesParaEstaEntidad > 1
-            ? $"Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}. Ya van {totalPendientesParaEstaEntidad} solicitudes pendientes para {Articulo(solicitud.TipoEntidad)} igual."
+            ? $"Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}. Hay {totalPendientesParaEstaEntidad} solicitudes pendientes para eliminar este mismo registro."
             : $"Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}.",
         TipoEntidad = solicitud.TipoEntidad, EntidadId = solicitud.EntidadId, SolicitudId = solicitud.Id
     };

@@ -39,7 +39,7 @@ public class ProyectosTests
         var catalogos = new Mock<ICatalogosRepository>();
         catalogos.Setup(x => x.GetEstadoAsync(estadoId, It.IsAny<CancellationToken>())).ReturnsAsync((EstadoProyecto?)null);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new CrearProyectoUseCase(Mock.Of<IProyectoRepository>(), Mock.Of<IClienteRepository>(), Mock.Of<IProveedorRepository>(), catalogos.Object, Mock.Of<IHistorialCambioRepository>(), Mock.Of<IUnitOfWork>())
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CrearProyectoUseCase(Mock.Of<IProyectoRepository>(), Mock.Of<IClienteRepository>(), Mock.Of<IProveedorRepository>(), catalogos.Object, Mock.Of<IHistorialCambioRepository>(), Mock.Of<IUnitOfWork>())
             .ExecuteAsync(new CrearProyectoDto { Nombre = "Lanzamiento", EstadoId = estadoId }, Guid.NewGuid(), Roles.Admin));
     }
 

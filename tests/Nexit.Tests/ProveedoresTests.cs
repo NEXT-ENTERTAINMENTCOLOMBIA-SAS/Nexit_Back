@@ -35,7 +35,7 @@ public class ProveedoresTests
         catalogos.Setup(x => x.GetPaisAsync(paisId, It.IsAny<CancellationToken>())).ReturnsAsync(new Pais { Id = paisId });
         catalogos.Setup(x => x.GetCategoriaAsync(categoriaId, It.IsAny<CancellationToken>())).ReturnsAsync(new CategoriaProveedor { Id = categoriaId });
         catalogos.Setup(x => x.GetRegionAsync(regionId, It.IsAny<CancellationToken>())).ReturnsAsync(new Region { Id = regionId, PaisId = Guid.NewGuid() });
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new CrearProveedorUseCase(Mock.Of<IProveedorRepository>(), catalogos.Object, Mock.Of<IHistorialCambioRepository>(), Mock.Of<IUnitOfWork>()).ExecuteAsync(new CreateProveedorDto { Nombre = "Venue", PaisId = paisId, CategoriaId = categoriaId, RegionId = regionId }, Guid.NewGuid()));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CrearProveedorUseCase(Mock.Of<IProveedorRepository>(), catalogos.Object, Mock.Of<IHistorialCambioRepository>(), Mock.Of<IUnitOfWork>()).ExecuteAsync(new CreateProveedorDto { Nombre = "Venue", PaisId = paisId, CategoriaId = categoriaId, RegionId = regionId }, Guid.NewGuid()));
     }
 
     [Fact]

@@ -39,8 +39,22 @@ public class ProveedoresImportExporter(
         "Teléfono", "Notas",
     ];
 
-    public byte[] Exportar(IReadOnlyList<ProveedorResponseDto> proveedores)
+    public byte[] Exportar(IReadOnlyList<ProveedorResponseDto> proveedores) => Exportar(proveedores, null, null, null);
+
+    public async Task<byte[]> ExportarAsync(IReadOnlyList<ProveedorResponseDto> proveedores, CancellationToken cancellationToken = default)
     {
+        var paises = (await catalogos.GetPaisesAsync(cancellationToken)).ToDictionary(x => x.Id, x => x.Nombre);
+        var categorias = (await catalogos.GetCategoriasAsync(cancellationToken)).ToDictionary(x => x.Id, x => x.Nombre);
+        var ids = proveedores.Where(p => p.CiudadId.HasValue).Select(p => p.CiudadId!.Value).Distinct().ToList();
+        var ciudades = (await catalogos.GetCiudadesPorIdsAsync(ids, cancellationToken)).ToDictionary(x => x.Id, x => x.Nombre);
+        return Exportar(proveedores, paises, ciudades, categorias);
+    }
+
+    private static byte[] Exportar(IReadOnlyList<ProveedorResponseDto> proveedores,
+        IReadOnlyDictionary<Guid, string>? paises, IReadOnlyDictionary<Guid, string>? ciudades, IReadOnlyDictionary<Guid, string>? categorias)
+    {
+        static string Nombre(IReadOnlyDictionary<Guid, string>? mapa, Guid? id) =>
+            mapa is not null && id.HasValue && mapa.TryGetValue(id.Value, out var nombre) ? nombre : "";
         using var workbook = new XLWorkbook();
         var hoja = workbook.Worksheets.Add("Proveedores");
         for (var i = 0; i < Columnas.Length; i++) hoja.Cell(1, i + 1).Value = Columnas[i];
@@ -53,19 +67,22 @@ public class ProveedoresImportExporter(
             hoja.Cell(fila, 1).Value = p.Nombre;
             // País/Ciudad/Categoría se exportan como texto (no Id) a propósito -- es lo que se puede
             // volver a importar; el Id no le sirve de nada a quien abre el Excel.
+            hoja.Cell(fila, 2).Value = Nombre(paises, p.PaisId);
+            hoja.Cell(fila, 3).Value = Nombre(ciudades, p.CiudadId);
+            hoja.Cell(fila, 4).Value = Nombre(categorias, p.CategoriaId);
             hoja.Cell(fila, 5).Value = p.Estado;
             hoja.Cell(fila, 6).Value = p.Contacto ?? "";
             hoja.Cell(fila, 7).Value = p.CargoContacto ?? "";
             hoja.Cell(fila, 8).Value = p.Emails.Count > 0 ? p.Emails[0].Email : "";
             hoja.Cell(fila, 9).Value = p.Web ?? "";
-            hoja.Cell(fila, 10).Value = p.Direccion ?? "";
+            hoja.Cell(fila, 10).Value = ExcelSeguro.Celda(p.Direccion);
             if (p.Aforo.HasValue) hoja.Cell(fila, 11).Value = p.Aforo.Value;
             hoja.Cell(fila, 12).Value = TextoDinero(p.CostoReferenciaValor, p.Moneda, p.CostoReferencia);
             if (p.Score.HasValue) hoja.Cell(fila, 13).Value = p.Score.Value;
-            hoja.Cell(fila, 14).Value = p.Presupuesto ?? "";
-            hoja.Cell(fila, 15).Value = p.Cobertura ?? "";
+            hoja.Cell(fila, 14).Value = ExcelSeguro.Celda(p.Presupuesto);
+            hoja.Cell(fila, 15).Value = ExcelSeguro.Celda(p.Cobertura);
             hoja.Cell(fila, 16).Value = p.Telefonos.Count > 0 ? p.Telefonos[0].Telefono : "";
-            hoja.Cell(fila, 17).Value = p.Notas ?? "";
+            hoja.Cell(fila, 17).Value = ExcelSeguro.Celda(p.Notas);
         }
         for (var i = 1; i <= Columnas.Length; i++) hoja.Column(i).AdjustToContents();
 
@@ -77,7 +94,7 @@ public class ProveedoresImportExporter(
     public async Task<ImportarResultadoDto> ImportarAsync(Stream archivo, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         var resultado = new ImportarResultadoDto();
-        using var workbook = new XLWorkbook(archivo);
+        using var workbook = ExcelSeguro.Abrir(archivo);
         var hoja = workbook.Worksheet(1);
         var ultimaFila = hoja.LastRowUsed()?.RowNumber() ?? 1;
 

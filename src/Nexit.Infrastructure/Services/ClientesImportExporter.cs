@@ -40,7 +40,12 @@ public class ClientesImportExporter(
         "Email", "Valor de referencia", "Teléfono", "Notas", "País", "Estado",
     ];
 
-    public byte[] Exportar(IReadOnlyList<ClienteResponseDto> clientes)
+    public byte[] Exportar(IReadOnlyList<ClienteResponseDto> clientes) => Exportar(clientes, null);
+
+    public async Task<byte[]> ExportarAsync(IReadOnlyList<ClienteResponseDto> clientes, CancellationToken cancellationToken = default) =>
+        Exportar(clientes, (await catalogos.GetPaisesAsync(cancellationToken)).ToDictionary(x => x.Id, x => x.Nombre));
+
+    private static byte[] Exportar(IReadOnlyList<ClienteResponseDto> clientes, IReadOnlyDictionary<Guid, string>? paises)
     {
         using var workbook = new XLWorkbook();
         var hoja = workbook.Worksheets.Add("Clientes");
@@ -54,15 +59,16 @@ public class ClientesImportExporter(
             hoja.Cell(fila, 1).Value = c.Nombre;
             hoja.Cell(fila, 2).Value = c.Sector ?? "";
             hoja.Cell(fila, 3).Value = c.Ciudad ?? "";
-            hoja.Cell(fila, 4).Value = c.Direccion ?? "";
+            hoja.Cell(fila, 4).Value = ExcelSeguro.Celda(c.Direccion);
             hoja.Cell(fila, 5).Value = c.Web ?? "";
             hoja.Cell(fila, 6).Value = c.Contacto ?? "";
             hoja.Cell(fila, 7).Value = c.CargoContacto ?? "";
             hoja.Cell(fila, 8).Value = c.Emails.Count > 0 ? c.Emails[0].Email : "";
             hoja.Cell(fila, 9).Value = TextoDinero(c.ValorReferenciaMonto, c.Moneda, c.ValorReferencia);
             hoja.Cell(fila, 10).Value = c.Telefonos.Count > 0 ? c.Telefonos[0].Telefono : "";
-            hoja.Cell(fila, 11).Value = c.Notas ?? "";
+            hoja.Cell(fila, 11).Value = ExcelSeguro.Celda(c.Notas);
             // País se exporta como texto (no Id) -- ver comentario de ProveedoresImportExporter.
+            hoja.Cell(fila, 12).Value = paises is not null && c.PaisId.HasValue && paises.TryGetValue(c.PaisId.Value, out var pais) ? pais : "";
             hoja.Cell(fila, 13).Value = c.Estado;
         }
         for (var i = 1; i <= Columnas.Length; i++) hoja.Column(i).AdjustToContents();
@@ -75,7 +81,7 @@ public class ClientesImportExporter(
     public async Task<ImportarResultadoDto> ImportarAsync(Stream archivo, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         var resultado = new ImportarResultadoDto();
-        using var workbook = new XLWorkbook(archivo);
+        using var workbook = ExcelSeguro.Abrir(archivo);
         var hoja = workbook.Worksheet(1);
         var ultimaFila = hoja.LastRowUsed()?.RowNumber() ?? 1;
 

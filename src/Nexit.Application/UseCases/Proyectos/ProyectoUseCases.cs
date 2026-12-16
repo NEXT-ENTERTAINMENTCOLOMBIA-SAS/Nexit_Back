@@ -1,3 +1,4 @@
+using Nexit.Application.UseCases.SolicitudesEliminacion;
 using Nexit.Application.DTOs.Proyectos;
 using Nexit.Application.UseCases.Clientes;
 using Nexit.Application.UseCases.Historial;
@@ -18,6 +19,10 @@ public class CrearProyectoUseCase(IProyectoRepository repository, IClienteReposi
         // Solo un administrador (o superior) puede asignar explícitamente el gerente responsable al
         // crear. Si quien crea el proyecto ya es gerente y no se especificó uno, se asigna a sí mismo
         // como dueño; en cualquier otro caso, el proyecto queda sin gerente hasta que se asigne.
+        // Antes un miembro que mandaba gerenteId no recibía error y el valor se descartaba en silencio
+        // (auditoría 2026-12-15): ahora se le dice, igual que al editar. Un director puede mandarse a sí mismo.
+        if (input.GerenteId.HasValue && !ProyectoRules.EsAdminOAbove(usuarioRol) && !(usuarioRol == Roles.Manager && input.GerenteId == usuarioId))
+            throw new ForbiddenOperationException("Solo un administrador puede asignar el gerente responsable de un proyecto.");
         proyecto.GerenteId = ProyectoRules.EsAdminOAbove(usuarioRol) ? input.GerenteId
             : usuarioRol == Roles.Manager ? usuarioId
             : null;
@@ -33,8 +38,12 @@ public class ActualizarProyectoUseCase(IProyectoRepository repository, IClienteR
     public async Task<ProyectoResponseDto> ExecuteAsync(ActualizarProyectoDto input, Guid usuarioId, string? usuarioRol, CancellationToken ct = default)
     {
         var proyecto = await repository.GetByIdAsync(input.Id, ct) ?? throw new EntityNotFoundException("Proyecto", input.Id);
+        if (input.Version.HasValue && input.Version.Value != proyecto.Version) throw new ConflictoEdicionException(); // edición simultánea, ver ActualizarClienteUseCase
         var antes = CambioDetector.Snapshot(proyecto);
         await ProyectoRules.ValidarReferencias(input, clientes, proveedores, catalogos, ct);
+        var cambianFechas = input.FechaSolicitud?.Date != proyecto.FechaSolicitud?.Date || input.FechaEvento?.Date != proyecto.FechaEvento?.Date;
+        if (cambianFechas && !Validators.Proyectos.CrearProyectoValidator.FechasEnOrden(input.FechaSolicitud, input.FechaEvento))
+            throw new DatosInvalidosException("La fecha del evento no puede ser anterior a la fecha de solicitud.");
         if (input.GerenteId != proyecto.GerenteId && !ProyectoRules.EsAdminOAbove(usuarioRol))
             throw new ForbiddenOperationException("Solo un administrador puede reasignar el gerente responsable de un proyecto.");
         ProyectoMapper.Apply(input, proyecto); proyecto.UpdatedAt = DateTime.UtcNow; proyecto.UpdatedBy = usuarioId;
@@ -96,13 +105,15 @@ public class ConsultarPrioridadProyectosUseCase(IProyectoRepository repository, 
 
 public class EliminarProyectoUseCase(
     IProyectoRepository repository, IHistorialCambioRepository historial,
-    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork) : IEliminarProyectoUseCase
+    IUsuarioRepository usuarios, INotificacionRepository notificaciones, IUnitOfWork unitOfWork,
+    ISolicitudEliminacionRepository solicitudes) : IEliminarProyectoUseCase
 {
     public async Task ExecuteAsync(Guid id, Guid usuarioId, string? rol, CancellationToken ct = default)
     {
         if (await repository.GetByIdAsync(id, ct) is null) throw new EntityNotFoundException("Proyecto", id);
         await repository.DeleteAsync(id, ct);
         await HistorialRegistrador.RegistrarEliminacionAsync(historial, "proyecto", id, usuarioId, ct);
+        await CierreSolicitudesEliminacion.CerrarPorBorradoDirectoAsync(solicitudes, notificaciones, TiposEntidadEliminable.Proyecto, id, usuarioId, ct);
         // Eliminar aca es SuperAdminOnly (Alicia 2026-09-18, corrigio la decision anterior:
         // antes tambien podian manager/admin/director) -- ya no hace falta notificar a nadie
         // aparte, porque solo hay un rol que puede llegar a este punto.
@@ -115,7 +126,10 @@ public class AgregarSeguimientoProyectoUseCase(IProyectoRepository repository, I
     public async Task<SeguimientoProyectoDto> ExecuteAsync(Guid proyectoId, CrearSeguimientoProyectoDto input, Guid usuarioId, CancellationToken ct = default)
     {
         var proyecto = await repository.GetByIdAsync(proyectoId, ct) ?? throw new EntityNotFoundException("Proyecto", proyectoId);
-        var seguimiento = new ProyectoSeguimiento { ProyectoId = proyecto.Id, AutorId = usuarioId, Area = input.Area, Fecha = input.Fecha ?? DateTime.UtcNow, Nota = input.Nota };
+        // Id = Guid.Empty a propósito: se agrega por la navegación de un proyecto ya rastreado, y con un
+        // Guid ya asignado EF lo toma como fila existente y manda un UPDATE que falla (409 de
+        // concurrencia) -- mismo caso que los teléfonos en ActualizarClienteUseCase (auditoría 2026-12-15).
+        var seguimiento = new ProyectoSeguimiento { Id = Guid.Empty, ProyectoId = proyecto.Id, AutorId = usuarioId, Area = input.Area, Fecha = input.Fecha ?? DateTime.UtcNow, Nota = input.Nota };
         proyecto.Seguimiento.Add(seguimiento); await unitOfWork.SaveChangesAsync(ct);
         return ProyectoMapper.ToResponse(seguimiento);
     }
@@ -145,7 +159,7 @@ internal static class ProyectoMapper
     }
     public static ProyectoResponseDto ToResponse(Proyecto entity) => new()
     {
-        Id = entity.Id, Nombre = entity.Nombre, ClienteId = entity.ClienteId, ContactoProyecto = entity.ContactoProyecto, TipoProyecto = entity.TipoProyecto, Prioridad = entity.Prioridad, Ciudad = entity.Ciudad, SedeNext = entity.SedeNext, FechaSolicitud = entity.FechaSolicitud, FechaEvento = entity.FechaEvento, EstadoId = entity.EstadoId, PorcentajeAvance = entity.PorcentajeAvance, PropuestaEstado = entity.PropuestaEstado, NumeroFactura = entity.NumeroFactura, Pagado = entity.Pagado, FechaPago = entity.FechaPago, Notas = entity.Notas, Valor = entity.Valor, Moneda = entity.Moneda, GerenteId = entity.GerenteId, CreatedAt = entity.CreatedAt, UpdatedAt = entity.UpdatedAt,
+        Id = entity.Id, Nombre = entity.Nombre, ClienteId = entity.ClienteId, ContactoProyecto = entity.ContactoProyecto, TipoProyecto = entity.TipoProyecto, Prioridad = entity.Prioridad, Ciudad = entity.Ciudad, SedeNext = entity.SedeNext, FechaSolicitud = entity.FechaSolicitud, FechaEvento = entity.FechaEvento, EstadoId = entity.EstadoId, PorcentajeAvance = entity.PorcentajeAvance, PropuestaEstado = entity.PropuestaEstado, NumeroFactura = entity.NumeroFactura, Pagado = entity.Pagado, FechaPago = entity.FechaPago, Notas = entity.Notas, Valor = entity.Valor, Moneda = entity.Moneda, GerenteId = entity.GerenteId, CreatedAt = entity.CreatedAt, UpdatedAt = entity.UpdatedAt, Version = entity.Version,
         Equipo = entity.Equipo.Select(x => new ProyectoEquipoDto { Id = x.Id, Rol = x.Rol, Nombre = x.Nombre }).ToList(), ProveedorIds = entity.Proveedores.Select(x => x.ProveedorId).ToList()
     };
     public static SeguimientoProyectoDto ToResponse(ProyectoSeguimiento entity) => new() { Id = entity.Id, AutorId = entity.AutorId, Area = entity.Area, Fecha = entity.Fecha, Nota = entity.Nota, CreatedAt = entity.CreatedAt };
@@ -157,9 +171,9 @@ internal static class ProyectoRules
 
     public static async Task ValidarReferencias(CrearProyectoDto dto, IClienteRepository clientes, IProveedorRepository proveedores, ICatalogosRepository catalogos, CancellationToken ct)
     {
-        if (dto.ClienteId.HasValue && await clientes.GetByIdAsync(dto.ClienteId.Value, ct) is null) throw new BusinessRuleException("El cliente indicado no existe.");
-        if (await catalogos.GetEstadoAsync(dto.EstadoId, ct) is null) throw new BusinessRuleException("El estado indicado no existe.");
+        if (dto.ClienteId.HasValue && await clientes.GetByIdAsync(dto.ClienteId.Value, ct) is null) throw new DatosInvalidosException("El cliente indicado no existe.");
+        if (await catalogos.GetEstadoAsync(dto.EstadoId, ct) is null) throw new DatosInvalidosException("El estado indicado no existe.");
         foreach (var proveedorId in dto.ProveedorIds.Distinct())
-            if (await proveedores.GetByIdAsync(proveedorId, ct) is null) throw new BusinessRuleException("Uno de los proveedores indicados no existe.");
+            if (await proveedores.GetByIdAsync(proveedorId, ct) is null) throw new DatosInvalidosException("Uno de los proveedores indicados no existe.");
     }
 }

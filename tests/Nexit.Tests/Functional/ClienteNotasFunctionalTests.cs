@@ -32,7 +32,7 @@ public class ClienteNotasFunctionalTests(NexitFunctionalApiFactory factory) : Fu
 
         // Otro miembro no puede borrarla; su autor sí.
         var otro = ClientAs("manager", UsuarioSembradoId("manager"));
-        Assert.Equal(HttpStatusCode.Conflict, (await otro.DeleteAsync($"/api/clientes/{creado.Id}/notas/{nota.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await otro.DeleteAsync($"/api/clientes/{creado.Id}/notas/{nota.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await miembro.DeleteAsync($"/api/clientes/{creado.Id}/notas/{nota.Id}")).StatusCode);
         Assert.Empty((await admin.GetFromJsonAsync<List<ClienteNotaDto>>($"/api/clientes/{creado.Id}/notas"))!);
     }

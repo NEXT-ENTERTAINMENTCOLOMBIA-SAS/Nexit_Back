@@ -32,7 +32,7 @@ public class ProveedorAdjuntosUploadTests
         var storage = new Mock<ISupabaseStorageService>();
         using var contenido = new MemoryStream(Encoding.UTF8.GetBytes("no importa"));
 
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+        var ex = await Assert.ThrowsAnyAsync<BusinessRuleException>(() =>
             CrearUseCase(proveedores, adjuntos, storage).SubirAsync(proveedorId, "virus.exe", "application/octet-stream", 10, contenido, CancellationToken.None));
 
         Assert.Contains("PDF", ex.Message);
@@ -48,7 +48,7 @@ public class ProveedorAdjuntosUploadTests
         var storage = new Mock<ISupabaseStorageService>();
         using var contenido = new MemoryStream(new byte[1]);
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() =>
             CrearUseCase(proveedores, adjuntos, storage).SubirAsync(proveedorId, "contrato.pdf", "application/pdf", 21 * 1024 * 1024, contenido, CancellationToken.None));
 
         storage.Verify(x => x.SubirAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);

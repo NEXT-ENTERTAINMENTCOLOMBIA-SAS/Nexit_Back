@@ -62,7 +62,7 @@ public class UsuariosImportExporter(
     public async Task<ImportarResultadoDto> ImportarInvitacionesAsync(Stream archivo, Guid usuarioId, CancellationToken cancellationToken = default)
     {
         var resultado = new ImportarResultadoDto();
-        using var workbook = new XLWorkbook(archivo);
+        using var workbook = ExcelSeguro.Abrir(archivo);
         var hoja = workbook.Worksheet(1);
         var ultimaFila = hoja.LastRowUsed()?.RowNumber() ?? 1;
 

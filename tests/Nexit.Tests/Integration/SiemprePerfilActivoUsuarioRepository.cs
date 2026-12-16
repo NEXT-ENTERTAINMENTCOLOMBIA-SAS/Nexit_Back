@@ -26,6 +26,11 @@ public class SiemprePerfilActivoUsuarioRepository(IUsuarioRepository inner) : IU
     public Task<bool?> EstaActivoAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult<bool?>(true);
 
+    // Identidades sintéticas sin fila real: null = "sin perfil", y la transformación de rol deja el
+    // rol del token (el que fija la prueba con X-Test-Role) tal cual.
+    public Task<string?> GetRolAsync(Guid id, CancellationToken cancellationToken = default) =>
+        inner.GetRolAsync(id, cancellationToken);
+
     public Task<bool> ExistsByEmailAsync(string email, Guid? excludedId = null, CancellationToken cancellationToken = default) =>
         inner.ExistsByEmailAsync(email, excludedId, cancellationToken);
 

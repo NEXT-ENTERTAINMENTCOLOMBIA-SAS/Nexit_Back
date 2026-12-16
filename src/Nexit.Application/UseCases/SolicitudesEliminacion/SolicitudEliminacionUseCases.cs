@@ -35,6 +35,16 @@ public class SolicitarEliminacionUseCase(
                 throw new ForbiddenOperationException("La cuenta del super administrador no se puede eliminar.");
         }
 
+        if (input.TipoEntidad == TiposEntidadEliminable.Cliente)
+            await ReglaClienteConProyectos.ExigirSinProyectosAsync(clientes, input.EntidadId, cancellationToken);
+
+        // La misma persona no puede tener dos solicitudes abiertas para lo mismo: antes un doble clic
+        // (o pedirlo otra vez desde otra pantalla) creaba duplicados, y al decidir le llegaban dos
+        // avisos iguales (auditoría 2026-12-15).
+        var abiertas = await solicitudes.GetOtrasPendientesPorEntidadAsync(input.TipoEntidad, input.EntidadId, Guid.Empty, cancellationToken);
+        if (abiertas?.Any(s => s.SolicitadoPorId == solicitanteId) == true)
+            throw new BusinessRuleException("Ya pediste eliminar este registro y tu solicitud sigue pendiente.");
+
         Guid? gerenteResponsableId = null;
         var estado = "pendiente_admin";
         Proyecto? proyecto = null;
@@ -158,7 +168,11 @@ public class AprobarComoAdminUseCase(
         switch (solicitud.TipoEntidad)
         {
             case TiposEntidadEliminable.Cliente:
-                if (await clientes.GetByIdAsync(solicitud.EntidadId, cancellationToken) is not null) await clientes.DeleteAsync(solicitud.EntidadId, cancellationToken);
+                if (await clientes.GetByIdAsync(solicitud.EntidadId, cancellationToken) is not null)
+                {
+                    await ReglaClienteConProyectos.ExigirSinProyectosAsync(clientes, solicitud.EntidadId, cancellationToken);
+                    await clientes.DeleteAsync(solicitud.EntidadId, cancellationToken);
+                }
                 break;
             case TiposEntidadEliminable.Proveedor:
                 if (await proveedores.GetByIdAsync(solicitud.EntidadId, cancellationToken) is not null) await proveedores.DeleteAsync(solicitud.EntidadId, cancellationToken);
@@ -292,4 +306,47 @@ internal static class SolicitudEliminacionMapper
         RevisadoPorId = solicitud.RevisadoPorId, RevisadoEn = solicitud.RevisadoEn, ComentarioRevision = solicitud.ComentarioRevision,
         CreatedAt = solicitud.CreatedAt
     };
+}
+
+/// <summary>
+/// Cuando la super_admin elimina un registro directo (sin pasar por una solicitud), las solicitudes
+/// que otras personas tenían abiertas para ese mismo registro quedaban "pendientes" para siempre:
+/// seguían saliendo en la bandeja del admin y del gerente, y aprobarlas fallaba porque el registro ya
+/// no existe (auditoría 2026-12-15). Se cierran como aprobadas, con quién y cuándo.
+/// </summary>
+public static class CierreSolicitudesEliminacion
+{
+    public static async Task CerrarPorBorradoDirectoAsync(ISolicitudEliminacionRepository solicitudes, INotificacionRepository notificaciones, string tipoEntidad, Guid entidadId, Guid usuarioId, CancellationToken ct)
+    {
+        foreach (var abierta in await solicitudes.GetOtrasPendientesPorEntidadAsync(tipoEntidad, entidadId, Guid.Empty, ct))
+        {
+            abierta.Estado = "aprobada";
+            abierta.RevisadoPorId = usuarioId;
+            abierta.RevisadoEn = DateTime.UtcNow;
+            abierta.ComentarioRevision = "El registro fue eliminado directamente por la super administradora.";
+            solicitudes.Update(abierta);
+            if (NotificacionFactory.DecisionParaSolicitante(abierta, aprobada: true, abierta.ComentarioRevision) is { } aviso)
+                await notificaciones.AddAsync(aviso, ct);
+        }
+    }
+}
+
+/// <summary>
+/// Un cliente con proyectos no se elimina (decisión de Alicia, 2026-12-15, "aplica la mejor práctica").
+/// Antes se borraba y sus proyectos quedaban sin cliente (FK ON DELETE SET NULL): se perdía para
+/// siempre a quién se le hizo cada proyecto, y eso no se puede deshacer. La práctica habitual es no
+/// borrar un registro del que dependen otros: se marca el cliente como "Inactivo" (deja de estorbar en
+/// el día a día y conserva el historial), o se le cambia el cliente a esos proyectos antes de borrarlo.
+/// La FK sigue siendo SET NULL como red de seguridad; la regla vive aquí para dar un mensaje claro.
+/// </summary>
+public static class ReglaClienteConProyectos
+{
+    public static async Task ExigirSinProyectosAsync(IClienteRepository clientes, Guid clienteId, CancellationToken ct)
+    {
+        var cantidad = await clientes.ContarProyectosAsync(clienteId, ct);
+        if (cantidad > 0)
+            throw new BusinessRuleException(cantidad == 1
+                ? "Este cliente tiene 1 proyecto, así que no se puede eliminar. Márcalo como Inactivo, o asígnale otro cliente a ese proyecto y vuelve a intentarlo."
+                : $"Este cliente tiene {cantidad} proyectos, así que no se puede eliminar. Márcalo como Inactivo, o asígnales otro cliente a esos proyectos y vuelve a intentarlo.");
+    }
 }

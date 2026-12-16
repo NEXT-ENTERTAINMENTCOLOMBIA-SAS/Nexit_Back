@@ -37,6 +37,6 @@ public class CatalogosTests
     {
         var repository = new Mock<ICatalogosRepository>();
         repository.Setup(x => x.GetFaseAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync((FaseProyecto?)null);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new CatalogosService(repository.Object, Mock.Of<IUnitOfWork>()).CrearEstadoAsync(new CrearEstadoProyectoDto("Facturado", 3, 9)));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CatalogosService(repository.Object, Mock.Of<IUnitOfWork>()).CrearEstadoAsync(new CrearEstadoProyectoDto("Facturado", 3, 9)));
     }
 }

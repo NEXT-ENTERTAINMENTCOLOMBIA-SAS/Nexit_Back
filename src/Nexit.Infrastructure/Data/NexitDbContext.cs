@@ -41,6 +41,35 @@ public class NexitDbContext(DbContextOptions<NexitDbContext> options) : DbContex
     public DbSet<RolConfig> RolesConfig => Set<RolConfig>();
     public DbSet<OpcionConfig> OpcionesConfig => Set<OpcionConfig>();
 
+    /// <summary>
+    /// Todas las columnas de fecha son <c>timestamp with time zone</c>, y Npgsql solo acepta
+    /// DateTime con Kind=Utc para ese tipo. El front manda las fechas de los formularios como
+    /// "2026-12-25" (input type="date"), que System.Text.Json deserializa con Kind=Unspecified, y
+    /// cualquier fecha con desfase ("...-05:00") llega como Kind=Local -- las dos hacían fallar el
+    /// guardado con un 409 genérico ("restricción de datos"), así que no se podía crear ni editar un
+    /// proyecto con fecha (auditoría 2026-12-15). Se normaliza aquí, en un solo lugar, para que
+    /// cubra API, importaciones y cualquier caso de uso futuro: Unspecified se toma como UTC (igual
+    /// que como el front la vuelve a leer, con slice(0, 10)) y Local se convierte a UTC.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
+    }
+
+    private static DateTime AUtc(DateTime valor) => valor.Kind switch
+    {
+        DateTimeKind.Utc => valor,
+        DateTimeKind.Local => valor.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(valor, DateTimeKind.Utc),
+    };
+
+    private sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        v => AUtc(v), v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class UtcNullableDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+        v => v.HasValue ? AUtc(v.Value) : v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -119,7 +148,7 @@ public class NexitDbContext(DbContextOptions<NexitDbContext> options) : DbContex
             entity.HasMany(x => x.Emails).WithOne(x => x.Cliente).HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(x => x.Proyectos).WithOne(x => x.Cliente).HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<Usuario>().WithMany(x => x.ClientesCreados).HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
-            entity.Property<uint>("xmin").HasColumnName("xmin").ValueGeneratedOnAddOrUpdate().IsRowVersion();
+            entity.Property(x => x.Version).HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         });
         modelBuilder.Entity<ClienteTelefono>(entity =>
         {
@@ -168,7 +197,7 @@ public class NexitDbContext(DbContextOptions<NexitDbContext> options) : DbContex
             entity.HasMany(x => x.Adjuntos).WithOne(x => x.Proveedor).HasForeignKey(x => x.ProveedorId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(x => x.Proyectos).WithOne(x => x.Proveedor).HasForeignKey(x => x.ProveedorId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Usuario>().WithMany(x => x.ProveedoresCreados).HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
-            entity.Property<uint>("xmin").HasColumnName("xmin").ValueGeneratedOnAddOrUpdate().IsRowVersion();
+            entity.Property(x => x.Version).HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         });
         modelBuilder.Entity<ProveedorTelefono>(entity => { entity.ToTable("proveedor_telefonos"); entity.HasKey(x => x.Id); entity.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()"); entity.Ignore(x => x.CreatedAt); entity.Ignore(x => x.UpdatedAt); entity.Ignore(x => x.CreatedBy); entity.Ignore(x => x.UpdatedBy); entity.Property(x => x.Telefono).HasMaxLength(50).IsRequired(); });
         // Lista simple de correos (2026-09-06, ver Proveedor.Emails) -- reemplaza la columna
@@ -219,7 +248,7 @@ modelBuilder.Entity<ProyectoAdjunto>(entity => { entity.ToTable("proyecto_adjunt
             entity.HasMany(x => x.Seguimiento).WithOne(x => x.Proyecto).HasForeignKey(x => x.ProyectoId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Usuario>().WithMany(x => x.ProyectosCreados).HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne(x => x.Gerente).WithMany().HasForeignKey(x => x.GerenteId).OnDelete(DeleteBehavior.SetNull);
-            entity.Property<uint>("xmin").HasColumnName("xmin").ValueGeneratedOnAddOrUpdate().IsRowVersion();
+            entity.Property(x => x.Version).HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         });
         modelBuilder.Entity<ProyectoEquipo>(entity => { entity.ToTable("proyecto_equipo"); entity.HasKey(x => x.Id); entity.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()"); entity.Ignore(x => x.CreatedAt); entity.Ignore(x => x.UpdatedAt); entity.Ignore(x => x.CreatedBy); entity.Ignore(x => x.UpdatedBy); entity.Property(x => x.Rol).HasMaxLength(100).IsRequired(); });
         modelBuilder.Entity<ProyectoProveedor>(entity =>

@@ -7,6 +7,7 @@ namespace Nexit.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("api")]
 public abstract class BaseController : ControllerBase
 {
     protected Guid GetUserId()

@@ -34,12 +34,20 @@ namespace Nexit.Application.Services;
 public interface IClientesImportExporter
 {
     byte[] Exportar(IReadOnlyList<ClienteResponseDto> clientes);
+    /// <summary>Lo que usa el endpoint: igual que <see cref="Exportar"/>, con la columna País resuelta a su nombre (antes salía vacía).</summary>
+    Task<byte[]> ExportarAsync(IReadOnlyList<ClienteResponseDto> clientes, CancellationToken cancellationToken = default);
     Task<ImportarResultadoDto> ImportarAsync(Stream archivo, Guid usuarioId, CancellationToken cancellationToken = default);
 }
 
 public interface IProveedoresImportExporter
 {
     byte[] Exportar(IReadOnlyList<ProveedorResponseDto> proveedores);
+    /// <summary>
+    /// Lo que usa el endpoint: igual que <see cref="Exportar"/>, pero con País/Ciudad/Categoría
+    /// resueltos a su nombre desde Catálogos. Sin esto esas columnas salían vacías y el mismo Excel no
+    /// se podía volver a importar (País y Categoría son obligatorios al importar).
+    /// </summary>
+    Task<byte[]> ExportarAsync(IReadOnlyList<ProveedorResponseDto> proveedores, CancellationToken cancellationToken = default);
     Task<ImportarResultadoDto> ImportarAsync(Stream archivo, Guid usuarioId, CancellationToken cancellationToken = default);
 }
 

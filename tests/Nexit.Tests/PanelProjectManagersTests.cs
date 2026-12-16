@@ -133,4 +133,19 @@ public class PanelProjectManagersTests
         Assert.Null(panel.SinProjectManager);
         Assert.Equal("Lanzamiento", Assert.Single(Assert.Single(panel.ProjectManagers).Proyectos).Nombre);
     }
+
+    [Fact]
+    public async Task Con_soloGerenteId_un_miembro_sin_proyectos_no_ve_las_tarjetas_de_otros_managers()
+    {
+        // El repositorio devuelve a todos los managers (aunque no tengan proyectos); un miembro que no es PM
+        // de nada antes recibía la tarjeta en ceros de "Mario Manager" (hallazgo 2026-12-15).
+        var miembro = Guid.NewGuid();
+        var usuarios = new[] { new PanelUsuarioFila(Ana, "Ana", "Ruiz", "ana@k11.com", "manager", true, "AR") };
+
+        var panel = await Caso([Proyecto("De Ana", Ana, null, null)], usuarios).ExecuteAsync(default, miembro);
+
+        Assert.Empty(panel.ProjectManagers);
+        Assert.Equal(0, panel.Resumen.TotalProyectos);
+        Assert.Equal(0, panel.Resumen.ProjectManagersSinProyectos);
+    }
 }

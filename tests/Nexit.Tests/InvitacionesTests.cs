@@ -53,7 +53,7 @@ public class InvitacionesTests
         var uow = new Mock<IUnitOfWork>();
         var dto = new CrearInvitacionDto { Email = "nueva@agencianextmkt.com", Rol = "miembro" };
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, uow.Object).ExecuteAsync(dto, AdminId));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, uow.Object).ExecuteAsync(dto, AdminId));
 
         repo.Verify(x => x.AddAsync(It.IsAny<InvitacionEquipo>(), It.IsAny<CancellationToken>()), Times.Never);
         uow.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -131,7 +131,7 @@ public class InvitacionesTests
         var usuarios = new Mock<IUsuarioRepository>();
         var uow = new Mock<IUnitOfWork>();
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() =>
             new AceptarInvitacionUseCase(invitaciones.Object, usuarios.Object, Mock.Of<INotificacionRepository>(), uow.Object)
                 .ExecuteAsync(invitacionId, new AceptarInvitacionDto { Nombre = "X", Apellido = "Y" }, Guid.NewGuid(), "nueva@agencianextmkt.com"));
     }
@@ -148,7 +148,7 @@ public class InvitacionesTests
         usuarios.Setup(x => x.GetByIdAsync(yaExisteId, It.IsAny<CancellationToken>())).ReturnsAsync(new Usuario { Id = yaExisteId });
         var uow = new Mock<IUnitOfWork>();
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() =>
             new AceptarInvitacionUseCase(invitaciones.Object, usuarios.Object, Mock.Of<INotificacionRepository>(), uow.Object)
                 .ExecuteAsync(invitacionId, new AceptarInvitacionDto { Nombre = "X", Apellido = "Y" }, yaExisteId, "nueva@agencianextmkt.com"));
     }
@@ -371,7 +371,7 @@ public class InvitacionesTests
             .ReturnsAsync(new InvitacionEquipo { Id = invitacionId, Email = "nueva@agencianextmkt.com", Estado = estado });
         var uow = new Mock<IUnitOfWork>();
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => new CancelarInvitacionUseCase(repo.Object, uow.Object).ExecuteAsync(invitacionId));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CancelarInvitacionUseCase(repo.Object, uow.Object).ExecuteAsync(invitacionId));
 
         repo.Verify(x => x.DeleteAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }

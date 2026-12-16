@@ -2,6 +2,13 @@ namespace Nexit.Core.Entities;
 
 public class Cliente : BaseEntity
 {
+    /// <summary>
+    /// Versión del registro (columna de sistema `xmin` de Postgres, cambia en cada UPDATE). Viaja en
+    /// las respuestas como `version`; si el front la manda de vuelta al editar y ya no coincide, es
+    /// que otra persona guardó antes -> 409 `conflicto_edicion` en vez de pisarle los cambios.
+    /// </summary>
+    public uint Version { get; set; }
+
     public string Nombre { get; set; } = string.Empty;
     public string? Sector { get; set; }
     /// <summary>

@@ -54,7 +54,7 @@ public class ConfiguracionService(IConfiguracionRepository repository, IUnitOfWo
     private static readonly IReadOnlyDictionary<string, (string Etiqueta, string Descripcion)> Defaults = new Dictionary<string, (string, string)>
     {
         [Roles.SuperAdmin] = ("Super admin", "Manda en todo: es el único que crea, edita y elimina usuarios."),
-        [Roles.Admin] = ("Admin", "Administra el sistema y decide las solicitudes de eliminación. No toca usuarios."),
+        [Roles.Admin] = ("Admin", "Administra el sistema, invita y edita usuarios y decide las solicitudes de eliminación."),
         [Roles.Manager] = ("Director", "Director de sus proyectos: endosa la eliminación de los que tiene a cargo."),
         [Roles.Miembro] = ("Miembro", "Trabaja en el sistema; para eliminar algo tiene que solicitarlo."),
     };
@@ -81,12 +81,12 @@ public class ConfiguracionService(IConfiguracionRepository repository, IUnitOfWo
 
     public async Task<RolConfigDto> ActualizarRolAsync(string rol, ActualizarRolConfigDto dto, CancellationToken ct = default)
     {
-        if (!Roles.Todos.Contains(rol)) throw new BusinessRuleException("Ese rol no existe.");
+        if (!Roles.Todos.Contains(rol)) throw new DatosInvalidosException("Ese rol no existe.");
         var etiqueta = (dto.Etiqueta ?? string.Empty).Trim();
         var descripcion = (dto.Descripcion ?? string.Empty).Trim();
-        if (etiqueta.Length == 0) throw new BusinessRuleException("El nombre del rol es requerido.");
-        if (etiqueta.Length > 60) throw new BusinessRuleException("El nombre del rol no puede superar 60 caracteres.");
-        if (descripcion.Length > 255) throw new BusinessRuleException("La descripción no puede superar 255 caracteres.");
+        if (etiqueta.Length == 0) throw new DatosInvalidosException("El nombre del rol es requerido.");
+        if (etiqueta.Length > 60) throw new DatosInvalidosException("El nombre del rol no puede superar 60 caracteres.");
+        if (descripcion.Length > 255) throw new DatosInvalidosException("La descripción no puede superar 255 caracteres.");
 
         var otros = (await LeerRolesAsync(ct)).Where(r => r.Rol != rol);
         if (otros.Any(r => string.Equals(r.Etiqueta, etiqueta, StringComparison.OrdinalIgnoreCase)))
@@ -158,7 +158,7 @@ public class ConfiguracionService(IConfiguracionRepository repository, IUnitOfWo
     public async Task<DominioCorreoDto> CrearDominioAsync(GuardarDominioDto dto, CancellationToken ct = default)
     {
         var dominio = (dto.Dominio ?? string.Empty).Trim().TrimStart('@').ToLowerInvariant();
-        if (!DominioValido.IsMatch(dominio)) throw new BusinessRuleException("Escribe un dominio válido, por ejemplo empresa.com.");
+        if (!DominioValido.IsMatch(dominio)) throw new DatosInvalidosException("Escribe un dominio válido, por ejemplo empresa.com.");
         if (await repository.DominioExisteAsync(dominio, ct)) throw new BusinessRuleException("Ese dominio ya está permitido.");
         var entidad = new DominioCorreoPermitido { Dominio = dominio };
         await repository.AddDominioAsync(entidad, ct);
@@ -183,8 +183,8 @@ public class ConfiguracionService(IConfiguracionRepository repository, IUnitOfWo
     private static string ValidarValor(string? valor)
     {
         var limpio = (valor ?? string.Empty).Trim();
-        if (limpio.Length == 0) throw new BusinessRuleException("El texto de la opción es requerido.");
-        if (limpio.Length > 100) throw new BusinessRuleException("La opción no puede superar 100 caracteres.");
+        if (limpio.Length == 0) throw new DatosInvalidosException("El texto de la opción es requerido.");
+        if (limpio.Length > 100) throw new DatosInvalidosException("La opción no puede superar 100 caracteres.");
         return limpio;
     }
 

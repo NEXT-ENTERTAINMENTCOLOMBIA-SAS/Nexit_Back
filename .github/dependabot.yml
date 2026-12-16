@@ -10,6 +10,22 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # El proyecto corre en .NET 8 (LTS). Los saltos de versión mayor de los paquetes de Microsoft y
+    # Npgsql (EF Core 9/10, Microsoft.Extensions 9-11...) exigen otro runtime: Dependabot abría PRs que
+    # nunca compilan y el CI quedaba en rojo (PRs 26, 27, 28 de 2026-12). Se siguen recibiendo los
+    # parches y menores de 8.x, que es donde llegan las correcciones de seguridad. Subir de .NET es una
+    # migración aparte, a mano.
+    ignore:
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "EFCore.NamingConventions"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions -- mismo cuidado para el propio workflow de CI
   # (.github/workflows/ci.yml).
