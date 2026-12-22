@@ -13,8 +13,8 @@ public class CreateProveedorValidator : AbstractValidator<CreateProveedorDto>
             .WithMessage("Ya existe un proveedor con ese nombre.");
         RuleFor(x => x.Web).SitioWebSeguro();
         RuleFor(x => x.Direccion).TextoLargo("Dirección");
-        RuleFor(x => x.Presupuesto).TextoLargo("Presupuesto");
-        RuleFor(x => x.Cobertura).TextoLargo("Cobertura");
+        RuleFor(x => x.Presupuesto).PresupuestoValido();
+        RuleFor(x => x.Cobertura).CoberturaValida();
         RuleFor(x => x.Notas).TextoLargo("Notas");
         RuleFor(x => x.Emails).SinRepetidos(m => m.Email, "Hay un correo repetido en la lista.");
         RuleFor(x => x.Telefonos).SinRepetidos(t => t.Telefono, "Hay un teléfono repetido en la lista.");

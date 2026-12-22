@@ -1,3 +1,4 @@
+using System.Globalization;
 using Nexit.Core.Entities;
 
 namespace Nexit.Core.Utils;
@@ -47,30 +48,33 @@ public static class PrioridadProveedorCalculador
         var puntaje = 0;
         var razones = new List<string>();
         var tieneAlgunProyecto = ultimoProyectoAsignado.HasValue;
+        // Promedio de las calificaciones por proyecto o, si no hay, el Score puesto a mano.
+        var score = PuntuacionProveedor.Vigente(proveedor);
+        var scoreTexto = score?.ToString("0.#", CultureInfo.InvariantCulture);
 
         // 1) Score bajo -- vale la pena reconsiderar seguir usándolo.
-        if (proveedor.Score is int scoreBajo && scoreBajo <= ScoreBajoUmbral)
+        if (score <= ScoreBajoUmbral)
         {
             puntaje += PuntosScoreBajo;
-            razones.Add($"Calificado con Score bajo ({scoreBajo}/{ScoreMaximo}).");
+            razones.Add($"Calificado con Score bajo ({scoreTexto}/{ScoreMaximo}).");
         }
         // 2) Nunca se le puso Score, pero ya se ha usado -- falta calificarlo.
-        else if (proveedor.Score is null && tieneAlgunProyecto)
+        else if (score is null && tieneAlgunProyecto)
         {
             puntaje += PuntosSinCalificarYaUsado;
             razones.Add("Se ha usado en proyectos pero nunca se le asignó un Score.");
         }
 
         // 3) Buen proveedor que se está dejando de usar (independiente de 1/2 -- requiere Score alto).
-        if (proveedor.Score is int scoreAlto && scoreAlto >= ScoreAltoUmbral)
+        if (score >= ScoreAltoUmbral)
         {
             var diasSinUso = tieneAlgunProyecto ? (ahora.Date - ultimoProyectoAsignado!.Value.Date).Days : (int?)null;
             if (!tieneAlgunProyecto || diasSinUso >= DiasSinUsoParaAlertar)
             {
                 puntaje += PuntosBuenProveedorSinUsoReciente;
                 razones.Add(tieneAlgunProyecto
-                    ? $"Bien calificado (Score {scoreAlto}/{ScoreMaximo}) pero sin proyectos en los últimos {diasSinUso} días."
-                    : $"Bien calificado (Score {scoreAlto}/{ScoreMaximo}) pero nunca se le ha asignado un proyecto.");
+                    ? $"Bien calificado (Score {scoreTexto}/{ScoreMaximo}) pero sin proyectos en los últimos {diasSinUso} días."
+                    : $"Bien calificado (Score {scoreTexto}/{ScoreMaximo}) pero nunca se le ha asignado un proyecto.");
             }
         }
 

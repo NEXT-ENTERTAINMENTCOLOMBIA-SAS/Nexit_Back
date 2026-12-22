@@ -45,6 +45,19 @@ internal static class PlantillasCorreoUsuario
             Entra como siempre, con el mismo correo y la misma contraseña de antes.
             """);
 
+    /// <summary>Para quien ya tenía cuenta de acceso: Supabase no le manda otra invitación (ver CrearInvitacionUseCase).</summary>
+    public static string InvitacionConCuenta(string? invitadoPor, string rol, string? mensaje) => Envolver(
+        titulo: "Te invitaron a unirte a Nexit",
+        preheader: "Tienes una invitación para entrar a Nexit.",
+        saludo: "Hola",
+        cuerpo: $"{WebUtility.HtmlEncode(invitadoPor ?? "El equipo de Next")} te invitó a unirte a <strong>Nexit</strong> como <strong>{WebUtility.HtmlEncode(rol)}</strong>."
+            + (string.IsNullOrWhiteSpace(mensaje) ? "" : $"<br /><br />«{WebUtility.HtmlEncode(mensaje.Trim())}»"),
+        recuadro: """
+            <strong>Cómo entrar</strong><br />
+            Abre <a href="https://softwarenexit.online/login" style="color:#1B7F79; font-weight:bold; text-decoration:underline;">softwarenexit.online</a>,
+            escribe este mismo correo y usa el código que te llega para completar tu registro.
+            """);
+
     private static string Envolver(string titulo, string preheader, string saludo, string cuerpo, string recuadro) => $"""
         <!DOCTYPE html>
         <html lang="es">

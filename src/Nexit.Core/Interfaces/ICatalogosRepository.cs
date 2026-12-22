@@ -40,5 +40,12 @@ public interface ICatalogosRepository
     Task<(Guid CiudadId, Guid RegionId, Guid PaisId)?> FindCiudadPorNombreAsync(string nombrePais, string nombreCiudad, CancellationToken cancellationToken = default);
     Task AddAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class;
     void Update<T>(T entity) where T : class;
+    /// <summary>
+    /// Agrega un registro con "orden" (estados de proyecto, etapas de cliente) y guarda. El orden es único en
+    /// toda la tabla: si ya está ocupado, corre un puesto a los que van desde ahí en adelante.
+    /// </summary>
+    Task AgregarConOrdenAsync<T>(T entity, short orden, CancellationToken cancellationToken = default) where T : class;
+    /// <summary>Guarda los cambios y pone el registro en ese orden; si otro lo ocupa, intercambian el puesto.</summary>
+    Task GuardarConOrdenAsync<T>(T entity, Guid id, short orden, CancellationToken cancellationToken = default) where T : class;
     Task DeleteAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class;
 }

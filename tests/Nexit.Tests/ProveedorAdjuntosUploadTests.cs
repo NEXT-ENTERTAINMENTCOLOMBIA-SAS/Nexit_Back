@@ -63,7 +63,7 @@ public class ProveedorAdjuntosUploadTests
         var storage = new Mock<ISupabaseStorageService>();
         storage.Setup(x => x.SubirAsync(It.IsAny<string>(), It.IsAny<Stream>(), "application/pdf", It.IsAny<CancellationToken>()))
             .ReturnsAsync((string ruta, Stream _, string _, CancellationToken _) => ruta);
-        using var contenido = new MemoryStream(Encoding.UTF8.GetBytes("contenido del pdf"));
+        using var contenido = new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 contenido del pdf"));
 
         var resultado = await CrearUseCase(proveedores, adjuntos, storage).SubirAsync(proveedorId, "Contrato Final.pdf", "application/pdf", contenido.Length, contenido, CancellationToken.None);
 
@@ -87,9 +87,9 @@ public class ProveedorAdjuntosUploadTests
         var storage = new Mock<ISupabaseStorageService>();
         storage.Setup(x => x.SubirAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string ruta, Stream _, string _, CancellationToken _) => ruta);
-        using var contenido = new MemoryStream(new byte[] { 1, 2, 3 });
+        using var contenido = new MemoryStream(new byte[] { 0x50, 0x4B, 0x03, 0x04 });
 
-        var resultado = await CrearUseCase(proveedores, adjuntos, storage).SubirAsync(proveedorId, "presupuesto.xlsx", "application/octet-stream", 3, contenido, CancellationToken.None);
+        var resultado = await CrearUseCase(proveedores, adjuntos, storage).SubirAsync(proveedorId, "presupuesto.xlsx", "application/octet-stream", 4, contenido, CancellationToken.None);
 
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", resultado.ContentType);
         storage.Verify(x => x.SubirAsync(It.IsAny<string>(), It.IsAny<Stream>(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", It.IsAny<CancellationToken>()), Times.Once);

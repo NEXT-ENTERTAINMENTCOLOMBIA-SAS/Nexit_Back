@@ -59,24 +59,24 @@ public class CatalogosService(ICatalogosRepository repository, IUnitOfWork unitO
     public async Task<EstadoProyectoDto> CrearEstadoAsync(CrearEstadoProyectoDto input, CancellationToken ct = default)
     {
         _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new DatosInvalidosException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, null, ct);
-        var entity = new EstadoProyecto { Nombre = input.Nombre.Trim(), Fase = input.Fase, Orden = input.Orden }; await repository.AddAsync(entity, ct); await unitOfWork.SaveChangesAsync(ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
+        ValidarOrden(input.Orden); var entity = new EstadoProyecto { Nombre = input.Nombre.Trim(), Fase = input.Fase, Orden = input.Orden }; await repository.AgregarConOrdenAsync(entity, input.Orden, ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
     }
     public async Task<EstadoProyectoDto> ActualizarEstadoAsync(Guid id, CrearEstadoProyectoDto input, CancellationToken ct = default)
     {
         var entity = await repository.GetEstadoAsync(id, ct) ?? throw NoEncontrada<EstadoProyecto>(id); _ = await repository.GetFaseAsync(input.Fase, ct) ?? throw new DatosInvalidosException("La fase indicada no existe."); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EstadoProyecto>(input.Nombre, id, ct);
-        entity.Nombre = input.Nombre.Trim(); entity.Fase = input.Fase; entity.Orden = input.Orden; repository.Update(entity); await unitOfWork.SaveChangesAsync(ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
+        ValidarOrden(input.Orden); entity.Nombre = input.Nombre.Trim(); entity.Fase = input.Fase; await repository.GuardarConOrdenAsync(entity, id, input.Orden, ct); return new EstadoProyectoDto(entity.Id, entity.Nombre, entity.Fase, entity.Orden);
     }
     public async Task<IReadOnlyList<EtapaClienteDto>> GetEtapasClienteAsync(CancellationToken ct = default) => (await repository.GetEtapasClienteAsync(ct)).Select(x => new EtapaClienteDto(x.Id, x.Nombre, x.Orden, x.PorcentajeProceso)).ToList();
     public async Task<EtapaClienteDto> CrearEtapaClienteAsync(CrearEtapaClienteDto input, CancellationToken ct = default)
     {
-        ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EtapaCliente>(input.Nombre, null, ct); ValidarPorcentaje(input.PorcentajeProceso);
+        ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EtapaCliente>(input.Nombre, null, ct); ValidarPorcentaje(input.PorcentajeProceso); ValidarOrden(input.Orden);
         var entity = new EtapaCliente { Nombre = input.Nombre.Trim(), Orden = input.Orden, PorcentajeProceso = input.PorcentajeProceso };
-        await repository.AddAsync(entity, ct); await unitOfWork.SaveChangesAsync(ct); return new EtapaClienteDto(entity.Id, entity.Nombre, entity.Orden, entity.PorcentajeProceso);
+        await repository.AgregarConOrdenAsync(entity, input.Orden, ct); return new EtapaClienteDto(entity.Id, entity.Nombre, entity.Orden, entity.PorcentajeProceso);
     }
     public async Task<EtapaClienteDto> ActualizarEtapaClienteAsync(Guid id, CrearEtapaClienteDto input, CancellationToken ct = default)
     {
         var entity = await repository.GetEtapaClienteAsync(id, ct) ?? throw NoEncontrada<EtapaCliente>(id); ValidarNombre(input.Nombre); await AsegurarNombreDisponible<EtapaCliente>(input.Nombre, id, ct); ValidarPorcentaje(input.PorcentajeProceso);
-        entity.Nombre = input.Nombre.Trim(); entity.Orden = input.Orden; entity.PorcentajeProceso = input.PorcentajeProceso; repository.Update(entity); await unitOfWork.SaveChangesAsync(ct); return new EtapaClienteDto(entity.Id, entity.Nombre, entity.Orden, entity.PorcentajeProceso);
+        ValidarOrden(input.Orden); entity.Nombre = input.Nombre.Trim(); entity.PorcentajeProceso = input.PorcentajeProceso; await repository.GuardarConOrdenAsync(entity, id, input.Orden, ct); return new EtapaClienteDto(entity.Id, entity.Nombre, entity.Orden, entity.PorcentajeProceso);
     }
     public async Task EliminarAsync(string tipo, Guid id, CancellationToken ct = default)
     {
@@ -106,5 +106,6 @@ public class CatalogosService(ICatalogosRepository repository, IUnitOfWork unitO
     private async Task AsegurarNombreDisponible<T>(string nombre, Guid? id, CancellationToken ct) where T : class { if (await repository.NombreExisteAsync<T>(nombre.Trim(), id, ct)) throw new BusinessRuleException("Ya existe un registro con ese nombre."); }
     private static void ValidarNombre(string nombre) { if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim().Length > 255) throw new DatosInvalidosException("El nombre es requerido y no puede exceder 255 caracteres."); }
     private static void ValidarPorcentaje(short porcentaje) { if (porcentaje is < 0 or > 100) throw new DatosInvalidosException("El porcentaje del proceso debe estar entre 0 y 100."); }
+    private static void ValidarOrden(short orden) { if (orden is < 0 or > 10000) throw new DatosInvalidosException("El orden debe estar entre 0 y 10000."); }
     private static EntityNotFoundException NoEncontrada<T>(Guid id) => new(typeof(T).Name, id);
 }

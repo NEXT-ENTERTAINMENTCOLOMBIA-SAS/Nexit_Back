@@ -59,6 +59,7 @@ public class ProveedorAdjuntosUseCase(IProveedorRepository proveedores, IProveed
         var extension = Path.GetExtension(nombreArchivo);
         if (!ExtensionesPermitidas.TryGetValue(extension, out var contentTypeEsperado))
             throw new DatosInvalidosException("Solo se permiten archivos PDF (.pdf) o Excel (.xlsx, .xls).");
+        await AdjuntoContenido.AsegurarCoincideAsync(contenido, extension, ct);
 
         // Se ignora el content-type que mande el cliente y se usa el que corresponde a la extensión --
         // así no depende de que el navegador lo haya mandado bien, y evita que alguien intente subir

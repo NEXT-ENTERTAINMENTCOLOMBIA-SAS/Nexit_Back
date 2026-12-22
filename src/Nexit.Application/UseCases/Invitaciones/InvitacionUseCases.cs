@@ -10,7 +10,7 @@ using Nexit.Core.Interfaces;
 
 namespace Nexit.Application.UseCases.Invitaciones;
 
-public class CrearInvitacionUseCase(IInvitacionEquipoRepository repository, IUsuarioRepository usuarios, ISupabaseAuthAdminService authAdmin, IUnitOfWork unitOfWork) : ICrearInvitacionUseCase
+public class CrearInvitacionUseCase(IInvitacionEquipoRepository repository, IUsuarioRepository usuarios, ISupabaseAuthAdminService authAdmin, IEmailService email, IUnitOfWork unitOfWork) : ICrearInvitacionUseCase
 {
     /// <summary>Mismas etiquetas que ROL_LABELS en el frontend (usuarios/page.tsx) -- solo para el
     /// correo de invitación (docs/42); si algún día se desincronizan no rompe nada, en el peor caso
@@ -34,7 +34,19 @@ public class CrearInvitacionUseCase(IInvitacionEquipoRepository repository, IUsu
         // Primero se dispara la invitación real por Supabase -- si eso falla (Service Role Key sin
         // configurar, Supabase caído, correo ya registrado), no queda ninguna invitación "pendiente"
         // a medias en nuestra base sin que se haya enviado nada de verdad.
-        await authAdmin.InvitarUsuarioAsync(input.Email, datosCorreo, ct);
+        var yaTeniaCuenta = false;
+        try
+        {
+            await authAdmin.InvitarUsuarioAsync(input.Email, datosCorreo, ct);
+        }
+        catch (CuentaYaExisteException)
+        {
+            // Abrió una invitación anterior (que se canceló o rechazó) pero nunca quedó en el equipo: el
+            // validador ya comprobó que no tiene perfil. Supabase no vuelve a invitar a una cuenta que
+            // existe, así que antes era imposible invitar de nuevo a esa persona (2026-12-22). La
+            // invitación se registra igual y Nexit le avisa que entre con un código.
+            yaTeniaCuenta = true;
+        }
 
         var invitacion = new InvitacionEquipo
         {
@@ -43,6 +55,9 @@ public class CrearInvitacionUseCase(IInvitacionEquipoRepository repository, IUsu
         };
         await repository.AddAsync(invitacion, ct);
         await unitOfWork.SaveChangesAsync(ct);
+        if (yaTeniaCuenta)
+            await email.EnviarAsync(input.Email, "Te invitaron a unirte a Nexit",
+                PlantillasCorreoUsuario.InvitacionConCuenta(ConsultarInvitacionesUseCase.NombreCompleto(invitador), datosCorreo["rol"], input.Mensaje), ct);
         return InvitacionMapper.ToResponse(invitacion, ConsultarInvitacionesUseCase.NombreCompleto(invitador));
     }
 }

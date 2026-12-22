@@ -28,7 +28,7 @@ public class InvitacionesTests
         var uow = new Mock<IUnitOfWork>();
         var dto = new CrearInvitacionDto { Email = "nueva@agencianextmkt.com", Rol = "miembro", Mensaje = "bienvenida" };
 
-        var result = await new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, uow.Object).ExecuteAsync(dto, AdminId);
+        var result = await new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, Mock.Of<IEmailService>(), uow.Object).ExecuteAsync(dto, AdminId);
 
         // El correo (docs/42) recibe quién invitó, el rol con etiqueta y el mensaje -- no solo el email.
         authAdmin.Verify(
@@ -53,10 +53,28 @@ public class InvitacionesTests
         var uow = new Mock<IUnitOfWork>();
         var dto = new CrearInvitacionDto { Email = "nueva@agencianextmkt.com", Rol = "miembro" };
 
-        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, uow.Object).ExecuteAsync(dto, AdminId));
+        await Assert.ThrowsAnyAsync<BusinessRuleException>(() => new CrearInvitacionUseCase(repo.Object, usuarios.Object, authAdmin.Object, Mock.Of<IEmailService>(), uow.Object).ExecuteAsync(dto, AdminId));
 
         repo.Verify(x => x.AddAsync(It.IsAny<InvitacionEquipo>(), It.IsAny<CancellationToken>()), Times.Never);
         uow.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CrearInvitacion_a_quien_ya_tiene_cuenta_pero_no_perfil_la_registra_y_le_avisa()
+    {
+        var repo = new Mock<IInvitacionEquipoRepository>();
+        var authAdmin = new Mock<ISupabaseAuthAdminService>();
+        authAdmin.Setup(x => x.InvitarUsuarioAsync(It.IsAny<string>(), It.IsAny<IReadOnlyDictionary<string, string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new CuentaYaExisteException("ya existe"));
+        var email = new Mock<IEmailService>();
+        var dto = new CrearInvitacionDto { Email = "otra.vez@agencianextmkt.com", Rol = "miembro", Mensaje = "<b>hola</b>" };
+
+        var result = await new CrearInvitacionUseCase(repo.Object, Mock.Of<IUsuarioRepository>(), authAdmin.Object, email.Object, Mock.Of<IUnitOfWork>()).ExecuteAsync(dto, AdminId);
+
+        Assert.Equal(EstadosInvitacion.Pendiente, result.Estado);
+        repo.Verify(x => x.AddAsync(It.IsAny<InvitacionEquipo>(), It.IsAny<CancellationToken>()), Times.Once);
+        email.Verify(x => x.EnviarAsync("otra.vez@agencianextmkt.com", It.IsAny<string>(),
+            It.Is<string>(h => h.Contains("código") && h.Contains("&lt;b&gt;hola")), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

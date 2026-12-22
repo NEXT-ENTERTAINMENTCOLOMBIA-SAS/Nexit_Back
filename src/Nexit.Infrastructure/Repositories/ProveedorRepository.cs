@@ -25,7 +25,8 @@ public class ProveedorRepository(NexitDbContext context) : Repository<Proveedor>
         return await DbSet.AnyAsync(x => x.Nombre.ToLower() == n, cancellationToken);
     }
     public override Task<Proveedor?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        DbSet.Include(x => x.Telefonos).Include(x => x.Emails).Include(x => x.Servicios).Include(x => x.Colaboradores).ThenInclude(x => x.Usuario).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        DbSet.Include(x => x.Telefonos).Include(x => x.Emails).Include(x => x.Servicios).Include(x => x.Colaboradores).ThenInclude(x => x.Usuario)
+            .Include(x => x.Proyectos).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     // Include(x => x.Proyectos).ThenInclude(pp => pp.Proyecto) agregado para el endpoint de prioridad
     // (docs/24) -- necesita el CreatedAt del proyecto más reciente que usó a cada proveedor.
     public override async Task<IReadOnlyList<Proveedor>> GetAllAsync(CancellationToken cancellationToken = default) =>

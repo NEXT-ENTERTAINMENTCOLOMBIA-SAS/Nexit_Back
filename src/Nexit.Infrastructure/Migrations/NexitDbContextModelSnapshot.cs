@@ -1461,13 +1461,31 @@ namespace Nexit.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("proveedor_id");
 
+                    b.Property<int?>("Calificacion")
+                        .HasColumnType("integer")
+                        .HasColumnName("calificacion");
+
+                    b.Property<DateTime?>("CalificadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("calificado_en");
+
+                    b.Property<Guid?>("CalificadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("calificado_por");
+
                     b.HasKey("ProyectoId", "ProveedorId")
                         .HasName("pk_proyecto_proveedores");
+
+                    b.HasIndex("CalificadoPor")
+                        .HasDatabaseName("ix_proyecto_proveedores_calificado_por");
 
                     b.HasIndex("ProveedorId")
                         .HasDatabaseName("ix_proyecto_proveedores_proveedor_id");
 
-                    b.ToTable("proyecto_proveedores", (string)null);
+                    b.ToTable("proyecto_proveedores", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proyecto_proveedores_calificacion", "calificacion IS NULL OR calificacion BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("Nexit.Core.Entities.ProyectoSeguimiento", b =>
@@ -2187,6 +2205,12 @@ namespace Nexit.Infrastructure.Migrations
 
             modelBuilder.Entity("Nexit.Core.Entities.ProyectoProveedor", b =>
                 {
+                    b.HasOne("Nexit.Core.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CalificadoPor")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_proyecto_proveedores_usuarios_calificado_por");
+
                     b.HasOne("Nexit.Core.Entities.Proveedor", "Proveedor")
                         .WithMany("Proyectos")
                         .HasForeignKey("ProveedorId")

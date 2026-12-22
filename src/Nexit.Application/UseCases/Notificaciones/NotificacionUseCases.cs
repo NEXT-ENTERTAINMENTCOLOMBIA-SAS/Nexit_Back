@@ -68,11 +68,14 @@ internal static class NotificacionFactory
         _ => "un registro"
     };
 
+    /// <summary>De qué registro se trata: sin el nombre, quien pidió varias eliminaciones no sabía cuál le habían decidido (auditoría 2026-12-22).</summary>
+    private static string Sobre(SolicitudEliminacion solicitud) => string.IsNullOrWhiteSpace(solicitud.EntidadNombre) ? "" : $"«{solicitud.EntidadNombre.Trim()}». ";
+
     public static Notificacion SolicitudCreadaParaGerente(Guid gerenteId, SolicitudEliminacion solicitud) => new()
     {
         UsuarioDestinatarioId = gerenteId, Tipo = "solicitud_eliminacion_creada",
         Titulo = $"Te pidieron eliminar {Articulo(solicitud.TipoEntidad)}",
-        Mensaje = $"Alguien de tu equipo solicitó eliminar {Articulo(solicitud.TipoEntidad)} que lideras. Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}.",
+        Mensaje = $"{Sobre(solicitud)}Alguien de tu equipo solicitó eliminar {Articulo(solicitud.TipoEntidad)} que lideras. Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}.",
         TipoEntidad = solicitud.TipoEntidad, EntidadId = solicitud.EntidadId, SolicitudId = solicitud.Id
     };
 
@@ -81,8 +84,8 @@ internal static class NotificacionFactory
         UsuarioDestinatarioId = adminId, Tipo = "solicitud_eliminacion_creada",
         Titulo = $"Solicitud para eliminar {Articulo(solicitud.TipoEntidad)}",
         Mensaje = totalPendientesParaEstaEntidad > 1
-            ? $"Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}. Hay {totalPendientesParaEstaEntidad} solicitudes pendientes para eliminar este mismo registro."
-            : $"Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}.",
+            ? $"{Sobre(solicitud)}Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}. Hay {totalPendientesParaEstaEntidad} solicitudes pendientes para eliminar este mismo registro."
+            : $"{Sobre(solicitud)}Motivo: {solicitud.Motivo ?? "(sin motivo indicado)"}.",
         TipoEntidad = solicitud.TipoEntidad, EntidadId = solicitud.EntidadId, SolicitudId = solicitud.Id
     };
 
@@ -90,7 +93,7 @@ internal static class NotificacionFactory
     {
         UsuarioDestinatarioId = adminId, Tipo = "solicitud_eliminacion_endosada",
         Titulo = $"El gerente responsable ya aprobó eliminar {Articulo(solicitud.TipoEntidad)}",
-        Mensaje = $"Falta tu decisión final para completar esta eliminación.",
+        Mensaje = $"{Sobre(solicitud)}Falta tu decisión final para completar esta eliminación.",
         TipoEntidad = solicitud.TipoEntidad, EntidadId = solicitud.EntidadId, SolicitudId = solicitud.Id
     };
 
@@ -136,7 +139,7 @@ internal static class NotificacionFactory
         // El comentario de quien decidió se agrega DESPUÉS de la frase, no la reemplaza: antes, si
         // escribía algo, la notificación era solo ese texto suelto y quien la recibía no sabía si le
         // habían dicho que sí o que no.
-        Mensaje = (aprobada ? "Se eliminó según lo solicitado." : "No se eliminó.")
+        Mensaje = Sobre(solicitud) + (aprobada ? "Se eliminó según lo solicitado." : "No se eliminó.")
                   + (string.IsNullOrWhiteSpace(comentario) ? "" : $" {comentario.Trim()}"),
         TipoEntidad = solicitud.TipoEntidad, EntidadId = solicitud.EntidadId, SolicitudId = solicitud.Id
     };

@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IActualizarProyectoUseCase, ActualizarProyectoUseCase>();
         services.AddScoped<IConsultarProyectosUseCase, ConsultarProyectosUseCase>();
         services.AddScoped<IEliminarProyectoUseCase, EliminarProyectoUseCase>();
+        services.AddScoped<ICalificarProveedorProyectoUseCase, CalificarProveedorProyectoUseCase>();
         services.AddScoped<IAgregarSeguimientoProyectoUseCase, AgregarSeguimientoProyectoUseCase>();
         services.AddScoped<IConsultarSeguimientoProyectoUseCase, ConsultarSeguimientoProyectoUseCase>();
         services.AddScoped<IConsultarPrioridadProyectosUseCase, ConsultarPrioridadProyectosUseCase>();

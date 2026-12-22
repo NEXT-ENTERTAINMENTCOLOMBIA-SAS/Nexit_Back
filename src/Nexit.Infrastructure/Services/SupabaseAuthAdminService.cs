@@ -87,7 +87,7 @@ public class SupabaseAuthAdminService(IConfiguration configuration, ILogger<Supa
             // 422 -- Supabase ya tiene una cuenta con ese correo (ya aceptó otra invitación antes,
             // o se dio de alta manual alguna vez) -- no es un error de configuración del backend.
             if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
-                throw new BusinessRuleException("Ese correo ya tiene una cuenta. Si ya es parte del equipo, créale el perfil directamente en vez de invitarlo de nuevo.");
+                throw new CuentaYaExisteException("Ese correo ya tiene una cuenta. Si ya es parte del equipo, créale el perfil directamente en vez de invitarlo de nuevo.");
             // "Error sending invite email" (500 unexpected_failure) es, casi siempre, que el envío de
             // correos de autenticación no tiene un proveedor de correo conectado, o que se llegó al
             // límite de 2 correos/hora del servidor de pruebas por defecto (ver docs/13, sección 2.2:

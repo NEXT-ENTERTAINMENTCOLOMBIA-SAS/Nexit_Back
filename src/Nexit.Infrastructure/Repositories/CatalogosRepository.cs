@@ -54,5 +54,38 @@ public class CatalogosRepository(NexitDbContext context) : ICatalogosRepository
     }
     public Task AddAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class => context.Set<T>().AddAsync(entity, cancellationToken).AsTask();
     public void Update<T>(T entity) where T : class => context.Set<T>().Update(entity);
+
+    // El índice único de "orden" se revisa fila por fila, así que ni correr varios puestos ni intercambiar dos
+    // se puede hacer directo: se pasa por valores negativos, dentro de una transacción.
+    public async Task AgregarConOrdenAsync<T>(T entity, short orden, CancellationToken cancellationToken = default) where T : class
+    {
+        await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (await context.Set<T>().AnyAsync(x => EF.Property<short>(x, "Orden") == orden, cancellationToken))
+        {
+            await context.Set<T>().Where(x => EF.Property<short>(x, "Orden") >= orden)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => EF.Property<short>(x, "Orden"), x => (short)(-EF.Property<short>(x, "Orden") - 1)), cancellationToken);
+            await context.Set<T>().Where(x => EF.Property<short>(x, "Orden") < 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => EF.Property<short>(x, "Orden"), x => (short)(-EF.Property<short>(x, "Orden"))), cancellationToken);
+        }
+        context.Entry(entity).Property("Orden").CurrentValue = orden;
+        context.Set<T>().Add(entity);
+        await context.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
+
+    public async Task GuardarConOrdenAsync<T>(T entity, Guid id, short orden, CancellationToken cancellationToken = default) where T : class
+    {
+        await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
+        var actual = (short)context.Entry(entity).Property("Orden").OriginalValue!;
+        var ocupado = actual != orden && await context.Set<T>()
+            .Where(x => EF.Property<short>(x, "Orden") == orden && EF.Property<Guid>(x, "Id") != id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => EF.Property<short>(x, "Orden"), (short)-1), cancellationToken) > 0;
+        context.Entry(entity).Property("Orden").CurrentValue = orden;
+        await context.SaveChangesAsync(cancellationToken);
+        if (ocupado)
+            await context.Set<T>().Where(x => EF.Property<short>(x, "Orden") == (short)-1)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => EF.Property<short>(x, "Orden"), actual), cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+    }
     public Task DeleteAsync<T>(T entity, CancellationToken cancellationToken = default) where T : class { context.Set<T>().Remove(entity); return Task.CompletedTask; }
 }

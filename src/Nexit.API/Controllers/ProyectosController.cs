@@ -9,7 +9,7 @@ using Nexit.Core.Exceptions;
 
 namespace Nexit.API.Controllers;
 
-public class ProyectosController(ICrearProyectoUseCase crear, IActualizarProyectoUseCase actualizar, IConsultarProyectosUseCase consultar, IEliminarProyectoUseCase eliminar, IAgregarSeguimientoProyectoUseCase agregarSeguimiento, IConsultarSeguimientoProyectoUseCase consultarSeguimiento, IConsultarPrioridadProyectosUseCase consultarPrioridad, IProyectosImportExporter importExporter, IValidator<CrearProyectoDto> createValidator, IValidator<ActualizarProyectoDto> updateValidator, IValidator<CrearSeguimientoProyectoDto> seguimientoValidator) : BaseController
+public class ProyectosController(ICrearProyectoUseCase crear, IActualizarProyectoUseCase actualizar, IConsultarProyectosUseCase consultar, IEliminarProyectoUseCase eliminar, ICalificarProveedorProyectoUseCase calificarProveedor, IAgregarSeguimientoProyectoUseCase agregarSeguimiento, IConsultarSeguimientoProyectoUseCase consultarSeguimiento, IConsultarPrioridadProyectosUseCase consultarPrioridad, IProyectosImportExporter importExporter, IValidator<CrearProyectoDto> createValidator, IValidator<ActualizarProyectoDto> updateValidator, IValidator<CrearSeguimientoProyectoDto> seguimientoValidator) : BaseController
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ProyectoResponseDto>>> GetAll(CancellationToken ct) => Ok(await consultar.ListAsync(ct));
@@ -72,6 +72,14 @@ public class ProyectosController(ICrearProyectoUseCase crear, IActualizarProyect
     // administrador o el super_admin lo apruebe (ver SolicitudesEliminacionController).
     [HttpDelete("{id:guid}"), Authorize(Policy = "SuperAdminOnly")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct) { await eliminar.ExecuteAsync(id, GetUserId(), GetUserRole(), ct); return NoContent(); }
+
+    /// <summary>Estrellas (1 a 5, o null para quitarlas) de un proveedor por su trabajo en este proyecto. Solo el Project Manager del proyecto o un administrador. La puntuación del proveedor es el promedio de todas.</summary>
+    [HttpPut("{id:guid}/proveedores/{proveedorId:guid}/calificacion")]
+    public async Task<ActionResult<CalificacionProveedorDto>> CalificarProveedor(Guid id, Guid proveedorId, CalificarProveedorDto dto, CancellationToken ct)
+    {
+        var userId = GetUserId(); if (userId == Guid.Empty) return Unauthorized();
+        return Ok(await calificarProveedor.ExecuteAsync(id, proveedorId, dto.Calificacion, userId, GetUserRole(), ct));
+    }
 
     [HttpPost("{id:guid}/seguimiento")]
     public async Task<ActionResult<SeguimientoProyectoDto>> AddSeguimiento(Guid id, CrearSeguimientoProyectoDto dto, CancellationToken ct)

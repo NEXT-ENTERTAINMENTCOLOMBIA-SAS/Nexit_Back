@@ -60,6 +60,10 @@ public class ProveedorResponseDto : CreateProveedorDto
     public uint Version { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    /// <summary>Promedio (un decimal) de las calificaciones que le dieron en los proyectos; null si no tiene ninguna. Cuando existe, es la puntuación que se muestra en vez de <c>Score</c>.</summary>
+    public decimal? ScoreProyectos { get; set; }
+    /// <summary>En cuántos proyectos lo han calificado.</summary>
+    public int ProyectosCalificados { get; set; }
     public List<ColaboradorProveedorDto> Colaboradores { get; set; } = [];
 }
 

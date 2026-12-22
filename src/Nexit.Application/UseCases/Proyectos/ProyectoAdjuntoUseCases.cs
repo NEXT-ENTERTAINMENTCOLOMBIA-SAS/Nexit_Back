@@ -63,6 +63,7 @@ public class ProyectoAdjuntosUseCase(IProyectoRepository proyectos, IProyectoAdj
         var extension = Path.GetExtension(nombreArchivo);
         if (!ExtensionesPermitidas.TryGetValue(extension, out var contentTypeEsperado))
             throw new DatosInvalidosException("Solo se permiten archivos PDF (.pdf) o Excel (.xlsx, .xls).");
+        await AdjuntoContenido.AsegurarCoincideAsync(contenido, extension, ct);
 
         var caracteresPermitidos = Path.GetFileNameWithoutExtension(nombreArchivo).Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or ' ').ToArray();
         var nombreSaneado = new string(caracteresPermitidos).Trim();

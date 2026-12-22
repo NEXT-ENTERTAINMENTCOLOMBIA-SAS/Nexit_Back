@@ -51,6 +51,21 @@ public class ProyectoResponseDto : CrearProyectoDto
     public uint Version { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    /// <summary>Estrellas que el Project Manager le dio a cada proveedor en este proyecto (solo los ya calificados). De solo lectura aquí: se cambian con PUT /api/proyectos/{id}/proveedores/{proveedorId}/calificacion.</summary>
+    public List<CalificacionProveedorDto> CalificacionesProveedores { get; set; } = [];
+}
+
+public class CalificarProveedorDto
+{
+    /// <summary>1 a 5, o null para quitar la calificación.</summary>
+    public int? Calificacion { get; set; }
+}
+
+public class CalificacionProveedorDto
+{
+    public Guid ProveedorId { get; set; }
+    public int? Calificacion { get; set; }
+    public DateTime? CalificadoEn { get; set; }
 }
 
 /// <summary>Una página del listado de proyectos + los conteos globales de las tarjetas de arriba.</summary>

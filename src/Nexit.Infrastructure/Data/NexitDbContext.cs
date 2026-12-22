@@ -253,8 +253,9 @@ modelBuilder.Entity<ProyectoAdjunto>(entity => { entity.ToTable("proyecto_adjunt
         modelBuilder.Entity<ProyectoEquipo>(entity => { entity.ToTable("proyecto_equipo"); entity.HasKey(x => x.Id); entity.Property(x => x.Id).HasDefaultValueSql("gen_random_uuid()"); entity.Ignore(x => x.CreatedAt); entity.Ignore(x => x.UpdatedAt); entity.Ignore(x => x.CreatedBy); entity.Ignore(x => x.UpdatedBy); entity.Property(x => x.Rol).HasMaxLength(100).IsRequired(); });
         modelBuilder.Entity<ProyectoProveedor>(entity =>
         {
-            entity.ToTable("proyecto_proveedores");
+            entity.ToTable("proyecto_proveedores", t => t.HasCheckConstraint("ck_proyecto_proveedores_calificacion", "calificacion IS NULL OR calificacion BETWEEN 1 AND 5"));
             entity.HasKey(x => new { x.ProyectoId, x.ProveedorId });
+            entity.HasOne<Usuario>().WithMany().HasForeignKey(x => x.CalificadoPor).OnDelete(DeleteBehavior.SetNull);
         });
         modelBuilder.Entity<ProyectoSeguimiento>(entity =>
         {

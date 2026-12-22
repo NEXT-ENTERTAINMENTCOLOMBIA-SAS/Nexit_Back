@@ -121,6 +121,40 @@ public class EliminarProyectoUseCase(
     }
 }
 
+public class CalificarProveedorProyectoUseCase(IProyectoRepository repository, IProveedorRepository proveedores, IHistorialCambioRepository historial, IUnitOfWork unitOfWork) : ICalificarProveedorProyectoUseCase
+{
+    public async Task<CalificacionProveedorDto> ExecuteAsync(Guid proyectoId, Guid proveedorId, int? calificacion, Guid usuarioId, string? usuarioRol, CancellationToken ct = default)
+    {
+        if (calificacion is < 1 or > 5) throw new DatosInvalidosException("La calificación debe estar entre 1 y 5 estrellas.");
+        var proyecto = await repository.GetByIdAsync(proyectoId, ct) ?? throw new EntityNotFoundException("Proyecto", proyectoId);
+        if (proyecto.GerenteId != usuarioId && !ProyectoRules.EsAdminOAbove(usuarioRol))
+            throw new ForbiddenOperationException("Solo el Project Manager de este proyecto o un administrador puede calificar a sus proveedores.");
+        var asignado = proyecto.Proveedores.FirstOrDefault(x => x.ProveedorId == proveedorId)
+            ?? throw new DatosInvalidosException("Ese proveedor no está asignado a este proyecto.");
+        if (asignado.Calificacion == calificacion) return ProyectoMapper.ToCalificacion(asignado);
+
+        var anterior = asignado.Calificacion;
+        asignado.Calificacion = calificacion;
+        asignado.CalificadoPor = calificacion.HasValue ? usuarioId : null;
+        asignado.CalificadoEn = calificacion.HasValue ? DateTime.UtcNow : null;
+
+        // Queda en el historial de los dos: en el del proyecto con el nombre del proveedor y al revés.
+        var proveedor = await proveedores.GetByIdAsync(proveedorId, ct);
+        HistorialCambio Cambio(string tipo, Guid id, string campo, string? otro) => new()
+        {
+            TipoEntidad = tipo, EntidadId = id, UsuarioId = usuarioId, Accion = "edicion", Campo = campo,
+            ValorAnterior = Texto(anterior, otro), ValorNuevo = Texto(calificacion, otro)
+        };
+        await historial.AddRangeAsync([
+            Cambio("proyecto", proyectoId, "calificación de proveedor", proveedor?.Nombre),
+            Cambio("proveedor", proveedorId, "calificación por proyecto", proyecto.Nombre)], ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        return ProyectoMapper.ToCalificacion(asignado);
+    }
+
+    private static string Texto(int? calificacion, string? nombre) => $"{nombre}: {(calificacion.HasValue ? $"{calificacion} de 5" : "sin calificar")}";
+}
+
 public class AgregarSeguimientoProyectoUseCase(IProyectoRepository repository, IUnitOfWork unitOfWork) : IAgregarSeguimientoProyectoUseCase
 {
     public async Task<SeguimientoProyectoDto> ExecuteAsync(Guid proyectoId, CrearSeguimientoProyectoDto input, Guid usuarioId, CancellationToken ct = default)
@@ -155,13 +189,19 @@ internal static class ProyectoMapper
         // en ActualizarClienteUseCase (ClienteUseCases.cs) sobre por qué un Id ya asignado hace que EF Core
         // confunda un ProyectoEquipo nuevo con uno existente cuando el proyecto padre ya está rastreado.
         entity.Equipo.Clear(); foreach (var miembro in dto.Equipo) entity.Equipo.Add(new ProyectoEquipo { Id = miembro.Id ?? Guid.Empty, ProyectoId = entity.Id, Rol = miembro.Rol, Nombre = miembro.Nombre });
-        entity.Proveedores.Clear(); foreach (var proveedorId in dto.ProveedorIds.Distinct()) entity.Proveedores.Add(new ProyectoProveedor { ProyectoId = entity.Id, ProveedorId = proveedorId });
+        // Solo se quitan los que salieron y se agregan los nuevos: vaciar y recrear la lista borraría la
+        // calificación de los proveedores que siguen en el proyecto cada vez que alguien lo edita.
+        var idsProveedores = dto.ProveedorIds.ToHashSet();
+        foreach (var fuera in entity.Proveedores.Where(x => !idsProveedores.Contains(x.ProveedorId)).ToList()) entity.Proveedores.Remove(fuera);
+        foreach (var proveedorId in idsProveedores.Except(entity.Proveedores.Select(x => x.ProveedorId)).ToList()) entity.Proveedores.Add(new ProyectoProveedor { ProyectoId = entity.Id, ProveedorId = proveedorId });
     }
     public static ProyectoResponseDto ToResponse(Proyecto entity) => new()
     {
         Id = entity.Id, Nombre = entity.Nombre, ClienteId = entity.ClienteId, ContactoProyecto = entity.ContactoProyecto, TipoProyecto = entity.TipoProyecto, Prioridad = entity.Prioridad, Ciudad = entity.Ciudad, SedeNext = entity.SedeNext, FechaSolicitud = entity.FechaSolicitud, FechaEvento = entity.FechaEvento, EstadoId = entity.EstadoId, PorcentajeAvance = entity.PorcentajeAvance, PropuestaEstado = entity.PropuestaEstado, NumeroFactura = entity.NumeroFactura, Pagado = entity.Pagado, FechaPago = entity.FechaPago, Notas = entity.Notas, Valor = entity.Valor, Moneda = entity.Moneda, GerenteId = entity.GerenteId, CreatedAt = entity.CreatedAt, UpdatedAt = entity.UpdatedAt, Version = entity.Version,
-        Equipo = entity.Equipo.Select(x => new ProyectoEquipoDto { Id = x.Id, Rol = x.Rol, Nombre = x.Nombre }).ToList(), ProveedorIds = entity.Proveedores.Select(x => x.ProveedorId).ToList()
+        Equipo = entity.Equipo.Select(x => new ProyectoEquipoDto { Id = x.Id, Rol = x.Rol, Nombre = x.Nombre }).ToList(), ProveedorIds = entity.Proveedores.Select(x => x.ProveedorId).ToList(),
+        CalificacionesProveedores = entity.Proveedores.Where(x => x.Calificacion.HasValue).Select(ToCalificacion).ToList()
     };
+    public static CalificacionProveedorDto ToCalificacion(ProyectoProveedor x) => new() { ProveedorId = x.ProveedorId, Calificacion = x.Calificacion, CalificadoEn = x.CalificadoEn };
     public static SeguimientoProyectoDto ToResponse(ProyectoSeguimiento entity) => new() { Id = entity.Id, AutorId = entity.AutorId, Area = entity.Area, Fecha = entity.Fecha, Nota = entity.Nota, CreatedAt = entity.CreatedAt };
 }
 

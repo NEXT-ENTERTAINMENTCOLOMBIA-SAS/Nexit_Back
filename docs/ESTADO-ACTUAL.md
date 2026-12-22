@@ -5,6 +5,31 @@
 > cumpla un pendiente, se borra de aqui. Arquitectura, roles y estado de produccion estan en
 > `CONTEXTO-PROYECTO.md`.
 
+## Auditoria completa (2026-12-22, sin commit)
+
+- Orden de estados de proyecto y etapas de cliente: al crear en un orden ocupado se corren los siguientes y al editar se intercambia con
+  quien lo ocupa (`CatalogosRepository.AgregarConOrdenAsync` / `GuardarConOrdenAsync`). Antes daba 409 por el indice unico. Sin migracion.
+- Subir archivos: se comprueba que el contenido sea PDF o Excel, no solo la extension (`AdjuntoContenido`).
+- Los avisos de solicitudes de eliminacion dicen el nombre del registro.
+- Invitar a quien ya tiene cuenta de acceso pero no perfil: se registra la invitacion y se le avisa por SMTP (`CuentaYaExisteException`).
+- Pruebas: 433/433 (`AuditoriaCompletaFunctionalTests`). Ojo: usan usuarios propios porque el limite de 100/min es por usuario.
+
+## Estrellas de proveedores por proyecto (2026-12-22, sin commit)
+
+- El Project Manager del proyecto (o un admin) califica de 1 a 5 a cada proveedor:
+  `PUT /api/proyectos/{id}/proveedores/{proveedorId}/calificacion` con `{ "calificacion": 1..5 | null }`. Se guarda en
+  `proyecto_proveedores`. La puntuacion del proveedor es el promedio (`scoreProyectos`, `proyectosCalificados`), se calcula
+  al leer (`PuntuacionProveedor`). `Score` puesto a mano solo vale mientras no haya calificaciones en proyectos.
+- Editar un proyecto ya no vacia y recrea sus proveedores: se perderian las calificaciones (`ProyectoMapper.Apply`).
+- `docs/schema/37_calificacion_proveedor_por_proyecto.sql` YA se corrio en produccion (2026-12-22, SQL Editor de Supabase). Sin esas
+  columnas fallan las consultas de proyectos y proveedores.
+
+## Errores de la capacitacion (2026-12-22, sin commit)
+
+- Presupuesto y cobertura de proveedor chocaban con `ck_proveedores_presupuesto` / `ck_proveedores_cobertura` -> 409
+  "restriccion de datos". `OpcionesProveedor` normaliza el texto y el validador responde 400 con las opciones validas.
+  Sin migracion. Pruebas: `CapacitacionFunctionalTests`. `dotnet test` con Docker: 414/414.
+
 ## Auditoria 2026-12-15 (cambios compilados y probados, SIN commit)
 
 `dotnet test Nexit.sln -c Release` con Docker: 402/402 OK (unitarias, integracion y funcionales).
