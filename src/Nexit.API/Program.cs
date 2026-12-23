@@ -125,12 +125,12 @@ try
             var userId = context.User.FindFirst("sub")?.Value ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var partitionKey = userId is not null ? $"user:{userId}" : $"ip:{context.Connection.RemoteIpAddress}";
             return RateLimitPartition.GetFixedWindowLimiter(partitionKey,
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100), Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true });
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 300), Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true });
         });
         // GET /api/auth/estado-cuenta (docs/30) es el único endpoint público (sin sesión) de toda
         // la API -- por eso no puede usar la política "api" de arriba (esa parte por usuario
         // autenticado, y aquí nunca hay uno). Se limita por IP, mucho más estricto que el fallback
-        // por IP de "api" (100/min): es un endpoint que, por su naturaleza, confirma o descarta
+        // por IP de "api" (300/min): es un endpoint que, por su naturaleza, confirma o descarta
         // correos, así que un límite generoso lo dejaría abierto a enumerar cuentas de la
         // organización probando una por una.
         options.AddPolicy("auth-anon", context =>

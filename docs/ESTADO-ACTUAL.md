@@ -12,7 +12,7 @@
 - Subir archivos: se comprueba que el contenido sea PDF o Excel, no solo la extension (`AdjuntoContenido`).
 - Los avisos de solicitudes de eliminacion dicen el nombre del registro.
 - Invitar a quien ya tiene cuenta de acceso pero no perfil: se registra la invitacion y se le avisa por SMTP (`CuentaYaExisteException`).
-- Pruebas: 433/433 (`AuditoriaCompletaFunctionalTests`). Ojo: usan usuarios propios porque el limite de 100/min es por usuario.
+- Pruebas: 435/435 (`AuditoriaCompletaFunctionalTests`). Ojo: usan usuarios propios porque el limite (300/min desde 2026-12-22) es por usuario.
 
 ## Estrellas de proveedores por proyecto (2026-12-22, sin commit)
 

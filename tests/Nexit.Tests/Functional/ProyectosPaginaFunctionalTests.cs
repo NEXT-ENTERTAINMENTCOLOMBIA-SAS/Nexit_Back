@@ -36,6 +36,25 @@ public class ProyectosPaginaFunctionalTests(NexitFunctionalApiFactory factory) :
     }
 
     [Fact]
+    public async Task Evento_en_7_dias_cuenta_el_de_hoy_y_no_el_del_octavo_dia()
+    {
+        var admin = ClientAs("admin");
+        var marca = $"Sem{Guid.NewGuid():N}"[..14];
+        var hoy = Nexit.Core.Utils.RangoFechas.Hoy(DateTime.UtcNow);
+        var antes = await admin.GetFromJsonAsync<ProyectosPaginaDto>("/api/proyectos/pagina?pageSize=1");
+        foreach (var dias in new[] { -1, 0, 6, 7 })
+            Assert.True((await admin.PostAsJsonAsync("/api/proyectos", new CrearProyectoDto { Nombre = $"{marca} {dias}", EstadoId = EstadoProyectoId, FechaEvento = hoy.AddDays(dias), PropuestaEstado = "No enviada" })).IsSuccessStatusCode);
+
+        var semana = await admin.GetFromJsonAsync<ProyectosPaginaDto>($"/api/proyectos/pagina?q={marca}&alerta=proximos7");
+        Assert.Equal(new[] { $"{marca} 0", $"{marca} 6" }, semana!.Items.Select(x => x.Nombre).Order());
+        Assert.Equal(antes!.Resumen.Proximos7Dias + 2, semana.Resumen.Proximos7Dias);
+    }
+
+    [Fact]
+    public void Hoy_es_el_dia_de_Colombia_aunque_en_UTC_ya_sea_manana() =>
+        Assert.Equal(new DateTime(2026, 12, 22, 0, 0, 0, DateTimeKind.Utc), Nexit.Core.Utils.RangoFechas.Hoy(new DateTime(2026, 12, 23, 1, 30, 0, DateTimeKind.Utc)));
+
+    [Fact]
     public async Task Los_comodines_del_texto_se_tratan_como_literales()
     {
         var admin = ClientAs("admin");

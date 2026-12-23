@@ -14,7 +14,7 @@ public class AuditoriaCompletaFunctionalTests(NexitFunctionalApiFactory factory)
     private const string Estados = "/api/catalogos/estados-proyecto";
     private const string Etapas = "/api/catalogos/etapas-cliente";
 
-    // Usuario propio en cada prueba: el límite de 100 solicitudes por minuto es por usuario y el sembrado lo comparten todas.
+    // Usuario propio en cada prueba: el límite de solicitudes por minuto es por usuario y el sembrado lo comparten todas.
     private async Task<HttpClient> ClientePropioAsync(string rol) => ClientAs(rol, await CrearUsuarioAdicionalAsync(rol));
 
     private static async Task<T> Leer<T>(HttpResponseMessage r)

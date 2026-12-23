@@ -6,7 +6,7 @@ namespace Nexit.Tests.Security;
 /// <summary>
 /// Prueba de "consumo de recursos" (OWASP API4:2023 -- Unrestricted Resource Consumption, ver
 /// docs/08-tipos-de-pruebas.md): comprueba que el limitador de peticiones configurado en Program.cs
-/// (100 peticiones/minuto por usuario, hallazgo H7) realmente bloquea con 429 después del límite, en
+/// (300 peticiones/minuto por usuario, hallazgo H7) realmente bloquea con 429 después del límite, en
 /// vez de solo confiar en que la configuración "se ve bien" en el código. Usa un endpoint que rechaza
 /// por autorización (403) antes de tocar la base de datos -- el limitador corre ANTES que la
 /// autorización en el pipeline (Program.cs: UseAuthentication → UseRateLimiter → UseAuthorization), así
@@ -23,17 +23,17 @@ public class RateLimitingIntegrationTests(NexitApiFactory factory) : IClassFixtu
         client.DefaultRequestHeaders.Add(TestAuthHandler.TestAuthHeader, "miembro");
         client.DefaultRequestHeaders.Add(TestAuthHandler.TestUserIdHeader, userId);
 
-        // Límite por defecto: 100/minuto por usuario (RateLimiting:PermitLimit en Program.cs). Se pide
+        // Límite por defecto: 300/minuto por usuario (RateLimiting:PermitLimit en Program.cs). Se pide
         // un endpoint de solo-administradores con un rol sin permiso -- siempre 403, nunca toca la base
-        // de datos, así que se puede golpear 100+ veces rápido y sin flakiness por infraestructura.
+        // de datos, así que se puede golpear 300+ veces rápido y sin flakiness por infraestructura.
         var estados = new List<HttpStatusCode>();
-        for (var i = 0; i < 105; i++)
+        for (var i = 0; i < 305; i++)
         {
             var respuesta = await client.GetAsync("/api/configuracion/dominios-correo");
             estados.Add(respuesta.StatusCode);
         }
 
-        Assert.All(estados.Take(100), s => Assert.Equal(HttpStatusCode.Forbidden, s));
+        Assert.All(estados.Take(300), s => Assert.Equal(HttpStatusCode.Forbidden, s));
         Assert.Contains((HttpStatusCode)429, estados);
     }
 
@@ -61,7 +61,7 @@ public class RateLimitingIntegrationTests(NexitApiFactory factory) : IClassFixtu
         var clienteA = factory.CreateClient();
         clienteA.DefaultRequestHeaders.Add(TestAuthHandler.TestAuthHeader, "miembro");
         clienteA.DefaultRequestHeaders.Add(TestAuthHandler.TestUserIdHeader, Guid.NewGuid().ToString());
-        for (var i = 0; i < 100; i++) await clienteA.GetAsync("/api/configuracion/dominios-correo");
+        for (var i = 0; i < 300; i++) await clienteA.GetAsync("/api/configuracion/dominios-correo");
         var agotado = await clienteA.GetAsync("/api/configuracion/dominios-correo");
         Assert.Equal((HttpStatusCode)429, agotado.StatusCode);
 

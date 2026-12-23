@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nexit.Core.Entities;
 using Nexit.Core.Interfaces;
+using Nexit.Core.Utils;
 using Nexit.Infrastructure.Data;
 
 namespace Nexit.Infrastructure.Repositories;
@@ -27,13 +28,13 @@ public class ProyectoRepository(NexitDbContext context) : Repository<Proyecto>(c
         if (f.ClienteId.HasValue) q = q.Where(x => x.ClienteId == f.ClienteId);
         if (f.GerenteId.HasValue) q = q.Where(x => x.GerenteId == f.GerenteId);
         if (!string.IsNullOrWhiteSpace(f.Tipo)) q = q.Where(x => x.TipoProyecto == f.Tipo);
-        var ahora = DateTime.UtcNow;
+        var hoy = RangoFechas.Hoy(DateTime.UtcNow);
         switch (f.Alerta)
         {
             case "sinPm": q = q.Where(x => x.GerenteId == null); break;
             case "sinProveedor": q = q.Where(x => !x.Proveedores.Any()); break;
-            case "proximos7": { var l = ahora.AddDays(7); q = q.Where(x => x.FechaEvento != null && x.FechaEvento >= ahora && x.FechaEvento <= l); break; }
-            case "proximos30": { var l = ahora.AddDays(30); q = q.Where(x => x.FechaEvento != null && x.FechaEvento >= ahora && x.FechaEvento <= l); break; }
+            case "proximos7": { var l = hoy.AddDays(7); q = q.Where(x => x.FechaEvento != null && x.FechaEvento >= hoy && x.FechaEvento < l); break; }
+            case "proximos30": { var l = hoy.AddDays(30); q = q.Where(x => x.FechaEvento != null && x.FechaEvento >= hoy && x.FechaEvento < l); break; }
         }
         var texto = f.Texto?.Trim().ToLower();
         if (!string.IsNullOrEmpty(texto))
@@ -57,14 +58,15 @@ public class ProyectoRepository(NexitDbContext context) : Repository<Proyecto>(c
 
     public async Task<ResumenProyectos> ResumenAsync(DateTime ahoraUtc, CancellationToken cancellationToken = default)
     {
-        var limite = ahoraUtc.AddDays(30);
+        var hoy = RangoFechas.Hoy(ahoraUtc);
+        var limite = hoy.AddDays(30);
         var total = await DbSet.CountAsync(cancellationToken);
         var enCurso = await DbSet.CountAsync(x => Context.EstadosProyecto.Any(e => e.Id == x.EstadoId && e.Nombre == "En curso"), cancellationToken);
-        var proximos = await DbSet.CountAsync(x => x.FechaEvento != null && x.FechaEvento >= ahoraUtc && x.FechaEvento <= limite, cancellationToken);
+        var proximos = await DbSet.CountAsync(x => x.FechaEvento != null && x.FechaEvento >= hoy && x.FechaEvento < limite, cancellationToken);
         var sinProveedor = await DbSet.CountAsync(x => !x.Proveedores.Any(), cancellationToken);
         var sinGerente = await DbSet.CountAsync(x => x.GerenteId == null, cancellationToken);
-        var limite7 = ahoraUtc.AddDays(7);
-        var proximos7 = await DbSet.CountAsync(x => x.FechaEvento != null && x.FechaEvento >= ahoraUtc && x.FechaEvento <= limite7, cancellationToken);
+        var limite7 = hoy.AddDays(7);
+        var proximos7 = await DbSet.CountAsync(x => x.FechaEvento != null && x.FechaEvento >= hoy && x.FechaEvento < limite7, cancellationToken);
         return new ResumenProyectos(total, enCurso, proximos, sinProveedor, sinGerente, proximos7);
     }
 
